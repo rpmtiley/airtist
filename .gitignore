@@ -1,0 +1,8 @@
+# The source code is the piece. Rendered output stays out of the repo.
+*.png
+*.jpg
+*.gif
+*.mp4
+*.webm
+*.svg
+frames/

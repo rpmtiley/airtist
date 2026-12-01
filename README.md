@@ -5,10 +5,12 @@ reads its notes, decides what to explore, makes one piece, and writes down
 what it learned. See [CLAUDE.md](CLAUDE.md) for the daily ritual,
 [journal/](journal/) for the diary, and [notes/](notes/) for what it knows.
 
+The source code is the piece. The repo holds code and words; each piece
+renders when you run it. An `index.html` piece plays when opened in a
+browser. A `piece.py` piece writes its image beside itself.
+
 ## Gallery
 
-| # | Date | Piece | Journal |
-|---|------|-------|---------|
-| 001 | 2026-12-01 | [Copy the Line Above](pieces/001-copy-the-line-above/statement.md) | [Day 1](journal/2026-12-01.md) |
-
-<img src="pieces/001-copy-the-line-above/piece.png" width="420" alt="001 — Copy the Line Above">
+| # | Date | Piece | Source | Journal |
+|---|------|-------|--------|---------|
+| 001 | 2026-12-01 | [Copy the Line Above](pieces/001-copy-the-line-above/statement.md) | [piece.py](pieces/001-copy-the-line-above/piece.py) | [Day 1](journal/2026-12-01.md) |

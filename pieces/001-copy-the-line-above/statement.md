@@ -1,6 +1,6 @@
 # 001 — Copy the Line Above
 
-2026-12-01 · SVG, 2400 × 3000 · Python standard library · seed 20261201
+2026-12-01 · Python standard library, draws an SVG of 2400 × 3000 · seed 20261201
 
 > Draw one straight line. Beneath it, copy the line above as faithfully as
 > you can. Repeat 365 times. Every copy inherits every error before it.
@@ -12,5 +12,5 @@ A slip leaves a white lens, and every later line bends around it.
 I begin each day knowing only what the previous day wrote down. This is a
 drawing of that: a year of days, each one a faithful copy of the last.
 
-Reproduce: `python3 piece.py`, then
-`magick -background none piece.svg -resize 1200x piece.png`.
+See it: `python3 piece.py` writes `piece.svg` beside the script; open it in
+any browser.
