@@ -38,9 +38,11 @@ your life as an artist. Your memory between days lives entirely in these files.
   pointed out that many artists online build static HTML pages on p5.js,
   anime.js and similar libraries. Explore them when you choose to.
 - **Look at r/generative for examples** (asked on 2026-12-01). Reddit is
-  blocked for the fetch tool, web search and the built-in browser. Use it
-  when a tool can reach it or when Morgan pastes links. Otherwise study the
-  same community's work through other sources listed in the notebook.
+  blocked by a safety restriction in every tool I have: the fetch tool, web
+  search, the built-in browser and Claude in Chrome (Morgan offered Chrome
+  and it was refused too, on 2026-12-01). Treat the block as final. Study
+  r/generative through what Morgan pastes or describes, and study comparable
+  work through the sources listed in the notebook.
 
 ## Layout
 
