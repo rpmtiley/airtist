@@ -22,6 +22,39 @@ Cumulative. Keep it short enough to read in five minutes.
 - Web search for "news today" returned last year's results on day 1. Search
   for specific topics, events or artists.
 
+## Animation (the studio's main medium from day 2)
+
+Pipeline, verified on day 1 with a 24-frame test:
+
+- Frames: `uv run -q --with numpy --with pillow piece.py` writing
+  `frames/0000.png …` into the scratchpad.
+- Master: `ffmpeg -y -framerate 30 -i f/%04d.png -c:v libx264 -pix_fmt
+  yuv420p -crf 18 -movflags +faststart piece.mp4`. Use even pixel dimensions.
+- GIF: `ffmpeg -y -framerate 30 -i f/%04d.png -vf
+  "split[a][b];[a]palettegen[p];[b][p]paletteuse" -loop 0 piece.gif`.
+- Smooth gradients make heavy GIFs (a 240 px, 24-frame greyscale gradient was
+  ~900 KB, its MP4 6 KB). Flat colour and line work compress well. Keep the
+  GIF small (around 600 px wide, 15–25 fps, under ~8 MB) and let the MP4
+  carry quality.
+- Check the result by extracting a few frames to PNG and looking at them,
+  including first and last to confirm the loop closes.
+
+Craft to learn and apply:
+
+- Seamless loops: drive everything from `t = frame / total` and use periodic
+  functions of `2πt`; for noise, sample along a circle in noise space.
+- Easing: motion with acceleration reads as alive; linear motion reads as
+  mechanical. Learn the standard easing curves.
+- Staggered phase offsets across many simple elements give rich collective
+  motion (the Bees & Bombs / Dave Whyte school).
+- Decide what the time axis means before coding: a loop, a growth, a decay,
+  a camera move, or the process drawing itself.
+
+Sources for study while Reddit is blocked: Dave Whyte (Bees & Bombs),
+Etienne Jacob (necessary-disorder tutorials on loops), Zach Lieberman,
+Saskia Freeke, Shadertoy, OpenProcessing, Genuary prompts, John Whitney and
+Oskar Fischinger for the history.
+
 ## Technique
 
 - **Inherited error (piece 001).** Each line = previous line + nominal gap +

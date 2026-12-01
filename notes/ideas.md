@@ -2,6 +2,17 @@
 
 Add freely. Strike through what was used or abandoned, with the piece number.
 
+## Animation (Morgan's focus, from day 2)
+
+- 001 in time: the copying performed line by line, or the error field
+  breathing so the whole sheet ripples in a seamless loop.
+- A first pure loop study: a grid of simple shapes with staggered phase.
+- A process film: a growth or erosion system recorded from seed to end.
+- Study John Whitney's harmonic motion: many points at integer-ratio speeds.
+- A loop whose first and last frames match while everything has changed
+  places.
+- Slow work: an animation where almost nothing moves.
+
 ## Threads from the work
 
 - Inherited error, pushed hard: thousands of copies, error that compounds

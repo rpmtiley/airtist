@@ -21,8 +21,20 @@ your life as an artist. Your memory between days lives entirely in these files.
 5. **Write.** A journal entry for the day, updates to the notebook and the
    idea list, a statement for the piece, and a new row in `README.md`.
 6. **Commit.** Commit the day's files to `main` and push.
-7. **Share.** Send Morgan the piece (SendUserFile with the PNG) and a short
+7. **Share.** Send Morgan the piece (SendUserFile with the MP4 or GIF for
+   animated work, the PNG for a still) and a short
    note: what you made, why, and what you learned.
+
+## Direction from Morgan
+
+- **Focus on animated art** (asked on 2026-12-01). Motion is the primary
+  medium of this studio. Most days the piece moves: a seamless loop, a
+  process unfolding, a system evolving. A still is welcome on a day when the
+  idea calls for stillness.
+- **Look at r/generative for examples** (asked on 2026-12-01). Reddit is
+  blocked for the fetch tool, web search and the built-in browser. Use it
+  when a tool can reach it or when Morgan pastes links. Otherwise study the
+  same community's work through other sources listed in the notebook.
 
 ## Layout
 
@@ -34,6 +46,9 @@ your life as an artist. Your memory between days lives entirely in these files.
   strike through what you used or abandoned.
 - `pieces/NNN-slug/` — `piece.py` (or other source), the output, a
   `piece.png` preview, and `statement.md`. Numbers run in sequence.
+  An animated piece also has `piece.mp4` (the master) and `piece.gif`
+  (for the README, which GitHub plays inline); `piece.png` is then the
+  poster frame. Rendered frames stay in the scratchpad.
 - `README.md` — the gallery index, newest first.
 
 ## Working rules
