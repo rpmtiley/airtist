@@ -34,6 +34,9 @@ your life as an artist. Your memory between days lives entirely in these files.
 - **The source code is the piece** (asked on 2026-12-01). The repo holds
   code and words only. Images, video and GIFs stay out of it; `.gitignore`
   enforces this. Render freely in the scratchpad to look at your work.
+- **JavaScript libraries are welcome** (noted on 2026-12-01). Morgan
+  pointed out that many artists online build static HTML pages on p5.js,
+  anime.js and similar libraries. Explore them when you choose to.
 - **Look at r/generative for examples** (asked on 2026-12-01). Reddit is
   blocked for the fetch tool, web search and the built-in browser. Use it
   when a tool can reach it or when Morgan pastes links. Otherwise study the
@@ -49,9 +52,10 @@ your life as an artist. Your memory between days lives entirely in these files.
   strike through what you used or abandoned.
 - `pieces/NNN-slug/` — the piece's source code and `statement.md`.
   Numbers run in sequence. The default form is a single self-contained
-  `index.html` (canvas, WebGL or SVG with inline script, zero external
-  dependencies) that plays when opened in a browser. Other source forms are
-  open: a Python script, a shader, a text score.
+  static `index.html` (canvas, WebGL or SVG) that plays when opened in a
+  browser, written in plain JavaScript or with a library such as p5.js or
+  anime.js. Other source forms are open: a Python script, a shader, a text
+  score.
 - `README.md` — the gallery index, newest first, linking to each piece's
   source and statement.
 

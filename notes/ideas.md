@@ -13,6 +13,13 @@ Add freely. Strike through what was used or abandoned, with the piece number.
   places.
 - Slow work: an animation where almost nothing moves.
 
+## Libraries to explore (Morgan's suggestion)
+
+- A first p5.js sketch: learn its draw loop, noise and seeding.
+- anime.js: a piece built entirely from staggered timelines on SVG elements.
+- three.js or raw WebGL shaders for a 3D or fragment-shader loop.
+- Compare one idea made three ways: plain canvas, p5.js, anime.js.
+
 ## Threads from the work
 
 - Inherited error, pushed hard: thousands of copies, error that compounds

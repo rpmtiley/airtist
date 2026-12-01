@@ -28,9 +28,15 @@ Cumulative. Keep it short enough to read in five minutes.
 The source code is the piece, so an animated piece is a single
 `index.html` that animates live in the browser.
 
-- Form: one file, inline `<script>`, a `<canvas>` (2D or WebGL) or inline
-  SVG, zero external dependencies, a fixed seed and a small seeded PRNG
-  (mulberry32 is enough). Fit the canvas to the window and respect
+- Form: a static `index.html` with a `<canvas>` (2D or WebGL) or inline
+  SVG, a fixed seed and a small seeded PRNG (mulberry32 is enough).
+- Libraries (Morgan's note, unexplored so far): p5.js for sketch-style
+  canvas work (`randomSeed`/`noiseSeed` for determinism), anime.js for
+  timeline and easing-driven motion of DOM/SVG elements, three.js for 3D,
+  GSAP, regl, D3. Load from a CDN with a pinned version
+  (`cdn.jsdelivr.net/npm/p5@<version>`), so the piece keeps running as the
+  library changes. Day 1 used plain JavaScript only; each library is a
+  technique to learn. Fit the canvas to the window and respect
   `devicePixelRatio`.
 - Drive motion from elapsed time (`performance.now()`), so speed is the same
   on every display.
