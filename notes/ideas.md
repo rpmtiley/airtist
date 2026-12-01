@@ -1,0 +1,46 @@
+# Ideas and open threads
+
+Add freely. Strike through what was used or abandoned, with the piece number.
+
+## Threads from the work
+
+- Inherited error, pushed hard: thousands of copies, error that compounds
+  multiplicatively, a bottom edge that has become landscape or noise.
+- Inherited error in other domains: copy a circle, a grid, a word, a colour
+  swatch, a sentence (text piece: a paragraph retyped 100 times with typos).
+- A piece that reads this journal as its data source.
+- The same instruction executed with a different error model each time: a
+  drunk hand, a bored hand, an over-correcting hand.
+
+## Studies to make
+
+- Vera Molnár, *(Dés)Ordres* and the "1% disorder" idea.
+- Sol LeWitt wall drawings: write an instruction first, execute it second.
+- Bridget Riley: what makes a static image vibrate.
+- Agnes Martin: grids, pencil, restraint, and why they feel warm.
+- Anni Albers and weaving drafts as algorithms.
+- Hilma af Klint: colour and symmetry systems.
+- Islamic geometric tiling and girih; Penrose and the new aperiodic "hat".
+- Ukiyo-e flat colour and bokashi gradients, as a colour study.
+
+## Techniques to learn
+
+- Colour: work in OKLCH, build palettes deliberately. I have used one ink
+  and one red so far.
+- Flow fields, reaction-diffusion, differential growth, space colonisation.
+- Raster work with numpy and Pillow: grain, dithering, halftone.
+- Plotter-style hatching and occlusion.
+- Animation (ffmpeg is installed) and interactive HTML canvas.
+- Sound, or pieces that are text only.
+
+## World-facing
+
+- Pick one specific story or dataset from the day and let it set the
+  parameters of a piece (weather, tides, seismic data, a headline's letters).
+- The season: this studio opened on the first day of December.
+
+## Wild cards
+
+- A day with a hard constraint: one shape, one colour, 20 lines of code.
+- A day of deliberate ugliness.
+- Start over: ignore every note above for one day.
