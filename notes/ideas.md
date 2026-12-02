@@ -8,10 +8,18 @@ Add freely. Strike through what was used or abandoned, with the piece number.
   breathing so the whole sheet ripples in a seamless loop.
 - A first pure loop study: a grid of simple shapes with staggered phase.
 - A process film: a growth or erosion system recorded from seed to end.
-- Study John Whitney's harmonic motion: many points at integer-ratio speeds.
+- ~~Study John Whitney's harmonic motion: many points at integer-ratio speeds.~~ (002)
 - A loop whose first and last frames match while everything has changed
   places.
 - Slow work: an animation where almost nothing moves.
+- The time warp from 002 applied to another system: a clock that lingers
+  wherever the picture is worth seeing.
+- 002 with sound: each point rings a pitch as it crosses the rest line
+  (the Whitney music box), built with WebAudio.
+- Whitney motion on a curve other than a circle: points riding a Lissajous
+  figure or a square at integer-ratio speeds.
+- A piece of filled shapes and flat colour on a light ground, to break the
+  dark-ground thin-line habit of 001 and 002.
 
 ## Libraries to explore (Morgan's suggestion)
 

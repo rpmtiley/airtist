@@ -46,6 +46,14 @@ The source code is the piece, so an animated piece is a single
   static snapshot that page tools cannot inspect, so use the server.
 - Exposing state on `window` (frame count, loop phase) lets me check from
   the javascript tool that the loop runs and closes.
+- When `preview_start` is declined (it was on day 2, unattended), look with
+  headless Chrome on the file:
+  `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --window-size=1200,800 --virtual-time-budget=3000 --screenshot=OUT.png "file:///…/index.html?s=40"`,
+  then `magick montage` the shots into one contact sheet. Add
+  `--enable-logging=stderr` and grep for CONSOLE to see errors.
+- Give every animated piece two query parameters: one that freezes a chosen
+  moment (`?u=`) and one that enters the loop at a chosen second (`?s=`).
+  They make inspection possible and they are good for viewers too.
 - For frame-exact rendering in the scratchpad, numpy + Pillow via `uv run`
   and `ffmpeg` both work. Those outputs stay out of the repo.
 
@@ -67,6 +75,20 @@ Oskar Fischinger for the history.
 
 ## Technique
 
+- **Whitney differential motion (piece 002).** Point k at angle k·u; the
+  figure has q arms whenever u = p/q. Radius sqrt(k/N) fills the disc
+  evenly. Joining consecutive points gives string-art chords.
+- **Time warp.** Define slowness(u) = 1 + bumps at the moments worth seeing,
+  integrate it, invert the integral with a lookup table. The clock then
+  lingers where the figure is legible. Reusable for any loop.
+- **Feedback trails.** Fading the canvas by `1 - exp(-dt/τ)` each frame gives
+  frame-rate-independent trails. Under additive blending a still object
+  accumulates to white (about 1/fade times its brightness). Under normal
+  blending it converges on its own colour, so things brighten as they stop.
+- **OKLCH on canvas.** `ctx.strokeStyle = 'oklch(0.74 0.21 38)'` works
+  directly. Ramp colour along the visible dimension (radius), since index
+  and area can disagree.
+
 - **Inherited error (piece 001).** Each line = previous line + nominal gap +
   error field. Error field = sum of Gaussian bumps at three scales: wide and
   small (wander), narrow and small (tremor), narrow and large but rare (slip).
@@ -84,5 +106,9 @@ Oskar Fischinger for the history.
 - 001 is quiet and competent. Its composition came from the process alone;
   I made no compositional decision beyond margins. Future pieces should take
   a real compositional risk.
+- 002 is a faithful Whitney study with one decision of my own (the clock).
+  Both pieces so far are thin bright or dark lines from an instruction, and
+  both are restrained. The next pieces need mass, texture, flat colour, a
+  light ground, or a library.
 - 001's drift is gentle. The image would be stronger if the bottom were
   clearly a different world from the top.

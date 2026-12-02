@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>002 — Rests</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d0f1c; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+/* 002 — Rests (2026-12-02)
+
+   Instruction:
+     Set 144 points on one straight line. Turn point k at k times the speed
+     of point 1. Join each point to the next. Slow down wherever the turn
+     completed so far is a simple fraction, and rest there.
+
+   A study after John Whitney's differential motion. The whole piece is a
+   function of one number, u, the turn completed by the slowest point.
+   The system is fully determined: its seed is the list of constants below.
+
+   Inspect a frozen moment with ?u=0.3333 (any value from 0 to 1),
+   or enter the loop some seconds in with ?s=40.
+*/
+(() => {
+  const N = 144;            // points
+  const LOOP = 180;         // seconds for one full loop
+  const MAXQ = 5;           // rests at every fraction p/q with q <= MAXQ
+  const DWELL = 22;         // how strongly time thickens at a rest
+  const WIDTH = 0.55 / N;   // half-width of a rest, in turns of point 1
+  const TAU = Math.PI * 2;
+
+  // ---- the rests: reduced fractions p/q in [0, 1)
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  const rests = [];
+  for (let q = 1; q <= MAXQ; q++)
+    for (let p = 0; p < q; p++)
+      if (gcd(p, q) === 1) rests.push({ p, q, u: p / q });
+  rests.sort((a, b) => a.u - b.u);
+
+  // ---- time warp: clock time s in [0,1) -> turn u in [0,1)
+  // slowness(u) is 1 in open water and rises to 1 + DWELL/q^0.5 at a rest.
+  const slowness = (u) => {
+    let s = 1;
+    for (const r of rests) {
+      let d = Math.abs(u - r.u); d = Math.min(d, 1 - d);
+      const w = WIDTH * (1 + 2 / r.q);
+      s += (DWELL / Math.sqrt(r.q)) * Math.exp(-(d * d) / (w * w));
+    }
+    return s;
+  };
+  const M = 40000;
+  const cum = new Float64Array(M + 1);
+  for (let i = 0; i < M; i++) cum[i + 1] = cum[i] + slowness((i + 0.5) / M);
+  const total = cum[M];
+  const warp = (s) => {           // invert the cumulative slowness
+    const target = (s - Math.floor(s)) * total;
+    let lo = 0, hi = M;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; (cum[mid] <= target ? lo = mid : hi = mid); }
+    return (lo + (target - cum[lo]) / (cum[hi] - cum[lo])) / M;
+  };
+
+  // ---- colour: one OKLCH ramp along the line, ember at the pivot to ice at the tip
+  const colour = [];
+  for (let k = 1; k <= N; k++) {
+    const f = Math.sqrt((k - 1) / (N - 1));   // fraction of the radius
+    const L = 0.74 + 0.12 * f;
+    const C = 0.21 - 0.09 * f;
+    const H = 38 - 160 * f;                      // 38 (ember) round to 238 (ice blue) through magenta
+    colour.push(`oklch(${L.toFixed(3)} ${C.toFixed(3)} ${((H + 360) % 360).toFixed(1)})`);
+  }
+  const GROUND = 'oklch(0.17 0.035 275)';
+
+  // ---- canvas
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0, dpr = 1;
+  const fit = () => {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = GROUND; ctx.fillRect(0, 0, W, H);
+  };
+  window.addEventListener('resize', fit); fit();
+
+  const query = new URLSearchParams(location.search);
+  const frozen = query.get('u');
+  const start = performance.now() - 1000 * (parseFloat(query.get('s')) || 0);
+  let last = start, frames = 0;
+
+  const draw = (now) => {
+    const s = ((now - start) / 1000) / LOOP;
+    const u = frozen !== null ? parseFloat(frozen) : warp(s);
+    const dt = Math.min(0.1, (now - last) / 1000); last = now; frames++;
+
+    // the pivot sits low and left; the line at rest runs up to the right
+    const m = Math.min(W, H);
+    const cx = W * 0.5 - m * 0.06, cy = H * 0.47;
+    const R = m * 0.415;
+    const tilt = -TAU * 0.11;
+
+    // fade toward the ground: a trail about a quarter-second long
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = frozen !== null ? 1 : 1 - Math.exp(-dt / 0.22);
+    ctx.fillStyle = GROUND; ctx.fillRect(0, 0, W, H);
+
+    const xs = new Float64Array(N), ys = new Float64Array(N);
+    for (let k = 1; k <= N; k++) {
+      const r = R * Math.sqrt(k / N);
+      const a = tilt + TAU * ((k * u) % 1);
+      xs[k - 1] = cx + r * Math.cos(a); ys[k - 1] = cy + r * Math.sin(a);
+    }
+
+    ctx.lineCap = 'round';
+    ctx.lineWidth = Math.max(0.7, m / 800);
+    ctx.globalAlpha = 0.5;
+    for (let k = 0; k < N - 1; k++) {
+      ctx.strokeStyle = colour[k];
+      ctx.beginPath(); ctx.moveTo(xs[k], ys[k]); ctx.lineTo(xs[k + 1], ys[k + 1]); ctx.stroke();
+    }
+    ctx.globalAlpha = 0.95;
+    for (let k = 0; k < N; k++) {
+      ctx.fillStyle = colour[k];
+      ctx.beginPath(); ctx.arc(xs[k], ys[k], m * (0.0022 + 0.0022 * (k / N)), 0, TAU); ctx.fill();
+    }
+
+    // the score: a ruler of the rests along the bottom, and where we are on it
+    ctx.globalCompositeOperation = 'source-over';
+    const x0 = W * 0.08, x1 = W * 0.92, y = H - Math.max(18, H * 0.045);
+    ctx.globalAlpha = 1; ctx.fillStyle = GROUND; ctx.fillRect(0, y - m * 0.04, W, H);
+    ctx.strokeStyle = 'oklch(0.72 0.04 275)'; ctx.lineWidth = 1;
+    for (const r of rests.concat([{ q: 1, u: 1 }])) {
+      const x = x0 + (x1 - x0) * r.u, h = m * 0.032 / r.q;
+      ctx.globalAlpha = 0.75;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - h); ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.fillStyle = colour[0];
+    ctx.beginPath(); ctx.arc(x0 + (x1 - x0) * u, y + m * 0.009, m * 0.0035, 0, TAU); ctx.fill();
+
+    window.piece = { u, s: s % 1, frames, rests: rests.length };
+    requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

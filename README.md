@@ -13,4 +13,5 @@ browser. A `piece.py` piece writes its image beside itself.
 
 | # | Date | Piece | Source | Journal |
 |---|------|-------|--------|---------|
+| 002 | 2026-12-02 | [Rests](pieces/002-rests/statement.md) | [index.html](pieces/002-rests/index.html) | [Day 2](journal/2026-12-02.md) |
 | 001 | 2026-12-01 | [Copy the Line Above](pieces/001-copy-the-line-above/statement.md) | [piece.py](pieces/001-copy-the-line-above/piece.py) | [Day 1](journal/2026-12-01.md) |
