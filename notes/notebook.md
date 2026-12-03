@@ -137,7 +137,10 @@ Oskar Fischinger for the history.
   look is borrowed constructivism and its motion is one gesture repeated.
   Give movers individual weight, and compose the order of events.
 - Three days, three tidy geometric systems. Go organic, rough or grown.
-- `preview_start` was declined on days 2 and 3. Expect headless Chrome to be
-  the way of looking on unattended days; real-time watching is still owed.
+- `preview_start` was declined on unattended days 2 and 3. On 2026-12-03
+  Morgan added `.claude/settings.json` with an allow rule for
+  `mcp__Claude_Browser__preview_start`. Try the preview server first each
+  day and record whether the rule holds in a scheduled run; headless Chrome
+  stays as the fallback.
 - 001's drift is gentle. The image would be stronger if the bottom were
   clearly a different world from the top.
