@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>003 — Changing Places</title>
+<!--
+  Changing Places — piece 003, 2026-12-03
+
+  Instruction:
+    Compose a picture from paper cutouts in six colours.
+    Within each colour, every cutout travels to the place of the next one
+    and takes on its size, its shape and its tilt.
+    When the last cutout lands, the picture is the one you started with,
+    and every piece of it is somewhere new.
+
+  Built on anime.js 3.2.2 (timeline, stagger, easing). Fixed seed.
+  ?u=0..1  freezes the loop at that fraction.
+  ?s=N     enters the loop N seconds in.
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: oklch(0.95 0.02 85); overflow: hidden; }
+  svg { display: block; width: 100vw; height: 100vh; }
+  .cut { mix-blend-mode: multiply; }
+</style>
+</head>
+<body>
+<svg id="sheet" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/>
+      <feColorMatrix values="0 0 0 0 0.35  0 0 0 0 0.3  0 0 0 0 0.22  0 0 0 0.11 0"/>
+    </filter>
+  </defs>
+  <g id="cuts"></g>
+  <rect x="-400" y="-400" width="2000" height="1600" filter="url(#grain)" pointer-events="none"/>
+</svg>
+<script src="https://cdn.jsdelivr.net/npm/animejs@3.2.2/lib/anime.min.js"></script>
+<script>
+(() => {
+  const SEED = 3;
+  // mulberry32
+  let s = SEED >>> 0;
+  const rnd = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+  // The picture. Each family is one cycle: cutout i becomes cutout i+1.
+  // x, y: centre. w, h: size. r: corner roundness 0..1. a: tilt in degrees.
+  const families = [
+    { ink: 'oklch(0.45 0.17 265)', cuts: [               // ultramarine
+      { x: 430, y: 440, w: 470, h: 470, r: 1,    a: 0 },
+      { x: 945, y: 290, w: 112, h: 380, r: 1,    a: 12 },
+      { x: 735, y: 668, w: 96,  h: 96,  r: 0.1,  a: 45 } ] },
+    { ink: 'oklch(0.66 0.21 32)', cuts: [                // vermilion
+      { x: 770, y: 470, w: 430, h: 250, r: 0.07, a: -8 },
+      { x: 235, y: 205, w: 156, h: 156, r: 1,    a: 0 },
+      { x: 540, y: 104, w: 320, h: 36,  r: 1,    a: -4 } ] },
+    { ink: 'oklch(0.83 0.15 88)', cuts: [                // ochre
+      { x: 1030, y: 625, w: 270, h: 270, r: 1,   a: 0 },
+      { x: 190, y: 600, w: 205, h: 205, r: 0.12, a: 10 },
+      { x: 655, y: 235, w: 230, h: 84,  r: 1,    a: 30 } ] },
+    { ink: 'oklch(0.62 0.12 160)', cuts: [               // green
+      { x: 345, y: 712, w: 400, h: 58,  r: 0.2,  a: -3 },
+      { x: 1075, y: 140, w: 124, h: 124, r: 1,   a: 0 } ] },
+    { ink: 'oklch(0.82 0.09 12)', cuts: [                // pink
+      { x: 600, y: 560, w: 186, h: 186, r: 1,    a: 0 },
+      { x: 104, y: 392, w: 104, h: 250, r: 0.3,  a: -6 } ] },
+    { ink: 'oklch(0.24 0.02 60)', cuts: [                // black
+      { x: 430, y: 440, w: 28,  h: 28,  r: 1,    a: 0 },
+      { x: 868, y: 112, w: 28,  h: 28,  r: 1,    a: 0 },
+      { x: 150, y: 742, w: 28,  h: 28,  r: 1,    a: 0 } ] },
+  ];
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const layer = document.getElementById('cuts');
+  const movers = [];
+  families.forEach((fam, f) => fam.cuts.forEach((from, i) => {
+    const to = fam.cuts[(i + 1) % fam.cuts.length];
+    const el = document.createElementNS(NS, 'rect');
+    el.setAttribute('fill', fam.ink);
+    el.setAttribute('class', 'cut');
+    layer.appendChild(el);
+    movers.push({
+      el, from, to, p: 0,
+      bend: (rnd() < 0.5 ? -1 : 1) * (0.18 + 0.2 * rnd()),   // sideways swing of the path
+      turn: (rnd() < 0.5 ? -1 : 1) * 180,                     // a half turn in flight
+      order: rnd(),
+    });
+  }));
+  // Departure order: seeded shuffle, so colours leave interleaved.
+  movers.sort((a, b) => a.order - b.order);
+
+  const lerp = (a, b, t) => a + (b - a) * t;
+  function place(m) {
+    const { from, to, p } = m;
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const swing = Math.sin(Math.PI * p) * m.bend;
+    const x = lerp(from.x, to.x, p) - dy * swing;
+    const y = lerp(from.y, to.y, p) + dx * swing;
+    const w = lerp(from.w, to.w, p), h = lerp(from.h, to.h, p);
+    const r = lerp(from.r, to.r, p) * Math.min(w, h) / 2;
+    const a = lerp(from.a, to.a + m.turn, p);
+    m.el.setAttribute('x', x - w / 2);
+    m.el.setAttribute('y', y - h / 2);
+    m.el.setAttribute('width', w);
+    m.el.setAttribute('height', h);
+    m.el.setAttribute('rx', r);
+    m.el.setAttribute('transform', `rotate(${a} ${x} ${y})`);
+  }
+  const draw = () => movers.forEach(place);
+
+  const HOLD = 2200, FLIGHT = 2600, GAP = 520;
+  const params = new URLSearchParams(location.search);
+  const frozen = params.has('u');
+
+  const tl = anime.timeline({ loop: true, autoplay: false, update: draw });
+  tl.add({
+    targets: movers,
+    p: 1,
+    duration: FLIGHT,
+    easing: 'easeInOutCubic',
+    delay: anime.stagger(GAP),
+  }, HOLD);
+  tl.add({ targets: {}, duration: HOLD * 0.4 });              // a breath at the end
+  const LOOP = tl.duration;
+
+  draw();
+  if (frozen) {
+    tl.seek(((parseFloat(params.get('u')) % 1 + 1) % 1) * LOOP);
+    draw();
+  } else {
+    if (params.has('s')) tl.seek((parseFloat(params.get('s')) * 1000) % LOOP);
+    tl.play();
+  }
+  window.piece = { tl, movers, LOOP, draw };
+})();
+</script>
+</body>
+</html>

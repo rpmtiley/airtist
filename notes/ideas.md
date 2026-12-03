@@ -9,8 +9,11 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 - A first pure loop study: a grid of simple shapes with staggered phase.
 - A process film: a growth or erosion system recorded from seed to end.
 - ~~Study John Whitney's harmonic motion: many points at integer-ratio speeds.~~ (002)
-- A loop whose first and last frames match while everything has changed
-  places.
+- ~~A loop whose first and last frames match while everything has changed
+  places.~~ (003)
+- 003 again with phrasing: movers with individual mass (big things slow and
+  late, dots quick), departures composed in groups with pauses.
+- 003 as a single cycle: every cutout becomes the next, colour included.
 - Slow work: an animation where almost nothing moves.
 - The time warp from 002 applied to another system: a clock that lingers
   wherever the picture is worth seeing.
@@ -18,13 +21,17 @@ Add freely. Strike through what was used or abandoned, with the piece number.
   (the Whitney music box), built with WebAudio.
 - Whitney motion on a curve other than a circle: points riding a Lissajous
   figure or a square at integer-ratio speeds.
-- A piece of filled shapes and flat colour on a light ground, to break the
-  dark-ground thin-line habit of 001 and 002.
+- ~~A piece of filled shapes and flat colour on a light ground, to break the
+  dark-ground thin-line habit of 001 and 002.~~ (003)
+- Something organic after three geometric days: growth, erosion, flocking,
+  reaction-diffusion, a rough hand-made texture.
 
 ## Libraries to explore (Morgan's suggestion)
 
 - A first p5.js sketch: learn its draw loop, noise and seeding.
-- anime.js: a piece built entirely from staggered timelines on SVG elements.
+- ~~anime.js: a piece built entirely from staggered timelines on SVG elements.~~ (003)
+- anime.js deeper: keyframes, per-property easing, SVG path morphing and
+  line drawing.
 - three.js or raw WebGL shaders for a 3D or fragment-shader loop.
 - Compare one idea made three ways: plain canvas, p5.js, anime.js.
 

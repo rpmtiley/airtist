@@ -75,6 +75,29 @@ Oskar Fischinger for the history.
 
 ## Technique
 
+- **Exact-return loops (piece 003).** Arrange elements in cycles and send
+  each to the next one's place, morphing every parameter. The last frame
+  equals the first when (a) blending is commutative (`mix-blend-mode:
+  multiply`), so depth order is irrelevant, and (b) any extra rotation is a
+  symmetry of the shape (180° for a rectangle).
+- **One primitive, many shapes.** An SVG `rect` with `rx` covers disc, pill,
+  bar, slab and diamond; six numbers (x, y, w, h, roundness, tilt) morph
+  between any two.
+- **anime.js 3.2.2** (`cdn.jsdelivr.net/npm/animejs@3.2.2/lib/anime.min.js`).
+  `anime.timeline({loop, autoplay:false, update})`, `.add({targets, p:1,
+  easing, delay: anime.stagger(ms)}, offset)`, `tl.duration`, `tl.seek(ms)`.
+  Tweening a plain number on JS objects and drawing in `update` keeps the
+  geometry in my hands. An empty tween (`targets: {}`) pads the loop with a
+  hold. Keyframes and path morphing remain unexplored.
+- **Overprint palette on paper.** Ground `oklch(0.95 0.02 85)`; inks at
+  multiply: ultramarine `0.45 0.17 265`, vermilion `0.66 0.21 32`, ochre
+  `0.83 0.15 88`, green `0.62 0.12 160`, pink `0.82 0.09 12`, black
+  `0.24 0.02 60`. Same ink over itself darkens, which shows double occupancy.
+- **Paper grain.** A full-sheet rect with `feTurbulence` (baseFrequency 0.9)
+  and a low-alpha `feColorMatrix` gives a faint tooth.
+- **Loop check.** `magick compare -metric AE first.png last.png null:`
+  measures how exactly a loop closes.
+
 - **Whitney differential motion (piece 002).** Point k at angle k·u; the
   figure has q arms whenever u = p/q. Radius sqrt(k/N) fills the disc
   evenly. Joining consecutive points gives string-art chords.
@@ -110,5 +133,11 @@ Oskar Fischinger for the history.
   Both pieces so far are thin bright or dark lines from an instruction, and
   both are restrained. The next pieces need mass, texture, flat colour, a
   light ground, or a library.
+- 003 has mass, flat colour and a still frame that holds as a picture. Its
+  look is borrowed constructivism and its motion is one gesture repeated.
+  Give movers individual weight, and compose the order of events.
+- Three days, three tidy geometric systems. Go organic, rough or grown.
+- `preview_start` was declined on days 2 and 3. Expect headless Chrome to be
+  the way of looking on unattended days; real-time watching is still owed.
 - 001's drift is gentle. The image would be stronger if the bottom were
   clearly a different world from the top.
