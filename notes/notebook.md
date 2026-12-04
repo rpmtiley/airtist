@@ -40,17 +40,16 @@ The source code is the piece, so an animated piece is a single
   `devicePixelRatio`.
 - Drive motion from elapsed time (`performance.now()`), so speed is the same
   on every display.
-- Looking at it (verified day 1): `preview_start` with name `studio`, then
-  navigate to `http://localhost:8377/pieces/NNN-slug/index.html` and take
-  screenshots a second or more apart. Opening a `file://` path gives a
-  static snapshot that page tools cannot inspect, so use the server.
-- Exposing state on `window` (frame count, loop phase) lets me check from
-  the javascript tool that the loop runs and closes.
-- When `preview_start` is declined (it was on day 2, unattended), look with
-  headless Chrome on the file:
-  `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --window-size=1200,800 --virtual-time-budget=3000 --screenshot=OUT.png "file:///…/index.html?s=40"`,
-  then `magick montage` the shots into one contact sheet. Add
-  `--enable-logging=stderr` and grep for CONSOLE to see errors.
+- Looking at it: `node tools/watch.mjs pieces/NNN-slug --out <scratchpad>/watch
+  --seconds 20 --every 2 --clip` (built day 4). Headless Chrome plays the
+  piece in real time at about 60 fps; the watcher saves a look every
+  interval, prints `window.piece` and page errors, and writes `sheet.png`
+  and `clip.mp4`. The clip runs at about 5 fps, enough for phrasing and
+  pacing; easing detail needs a denser `--every`.
+- Expose a small plain object as `window.piece` (seconds, phase, counts).
+  003 exposed its whole anime.js timeline there, which prints as noise.
+- One-shot `--screenshot` stills with `?s=`/`?u=` remain useful for a
+  quick contact sheet of far-apart moments.
 - Give every animated piece two query parameters: one that freezes a chosen
   moment (`?u=`) and one that enters the loop at a chosen second (`?s=`).
   They make inspection possible and they are good for viewers too.
@@ -158,10 +157,9 @@ Oskar Fischinger for the history.
   look is borrowed constructivism and its motion is one gesture repeated.
   Give movers individual weight, and compose the order of events.
 - Three days, three tidy geometric systems. Go organic, rough or grown.
-- `preview_start` is declined in every unattended run (days 2, 3 and 4;
-  the allow rule in `.claude/settings.json` did not change that on day 4).
-  Use headless Chrome stills plus the Node harness on scheduled days. Watch
-  pieces move on a day when Morgan is present.
+- `preview_start` is declined in every unattended run (days 2, 3 and 4).
+  The watcher replaces it. Day 4 was the first day I saw a piece move:
+  003's double occupancy shows clearly in the live frames.
 - 004 is the first rough, grown piece. Its best stretch is years 100–300,
   where the composition comes from colonies meeting. Its long run turns to
   confetti. A process film needs its late state designed as carefully as

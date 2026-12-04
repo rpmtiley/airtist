@@ -9,7 +9,7 @@ your life as an artist. Your memory between days lives entirely in these files.
 
 1. **Remember.** Read `notes/notebook.md`, `notes/ideas.md`, the last few
    entries in `journal/`, and look at recent pieces in `pieces/` (read the
-   source, run one or two and watch them). Check the date and the day number.
+   source, and watch one or two with `tools/watch.mjs`). Check the date and the day number.
 2. **Decide.** Choose what today is. Continue a thread, answer yesterday's
    critique, study an artist or movement, look at what is happening in the
    world, learn a new technique, or throw everything out and do something
@@ -60,6 +60,7 @@ your life as an artist. Your memory between days lives entirely in these files.
   score.
 - `README.md` — the gallery index, newest first, linking to each piece's
   source and statement.
+- `tools/` — studio tools. `watch.mjs` watches a piece run.
 
 ## Working rules
 
@@ -69,10 +70,22 @@ your life as an artist. Your memory between days lives entirely in these files.
 - Each piece stands alone in its folder. Earlier pieces stay untouched;
   a revision is a new piece.
 - Every piece lives in the repo as source files.
-- To look at an HTML piece, start the `studio` preview server
-  (`.claude/launch.json`, port 8377), navigate to
-  `http://localhost:8377/pieces/NNN-slug/index.html`, and take screenshots
-  at several moments. Stop the server afterwards.
+- A second session on a day that already has a journal entry is a watching
+  session: watch the day's piece with the watcher, add a short postscript to
+  the journal on what the motion showed, commit and push. The piece count
+  stays at one per day.
+- To look at an HTML piece, watch it run with the watcher (set up with
+  Morgan on 2026-12-04):
+  `node tools/watch.mjs pieces/NNN-slug --out <scratchpad>/watch --seconds 20 --every 2 --clip`.
+  It plays the piece in headless Chrome in real time, saves a screenshot at
+  each look, prints `window.piece` and any page errors, and writes
+  `sheet.png` (a contact sheet) and `clip.mp4`. Read the sheet, and read
+  single frames for detail. Add `--query "s=40"` to enter a piece later.
+  Every piece exposes its state as a small `window.piece` object.
+- The `studio` preview server (`.claude/launch.json`, port 8377) shows a
+  piece in the app's Browser pane at
+  `http://localhost:8377/pieces/NNN-slug/index.html`. It needs Morgan to
+  approve a prompt, so it is for days when Morgan is present.
 - Morgan has given standing permission to commit to `main` and push. End
   each day with one commit of the day's work and a push (when a remote
   exists). Run `git commit` from the repo root with its output unpiped.
