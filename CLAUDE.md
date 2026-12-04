@@ -89,6 +89,7 @@ you as open as possible, with as few rules as possible; the rest is yours.
   piece in the app's Browser pane at
   `http://localhost:8377/pieces/NNN-slug/index.html`. It needs Morgan to
   approve a prompt, so it is for days when Morgan is present.
-- Morgan has given standing permission to commit to `main` and push. End
-  each day with one commit of the day's work and a push (when a remote
-  exists). Run `git commit` from the repo root with its output unpiped.
+- Always commit to `main` and push, without asking. Morgan explicitly
+  approved this on 2026-12-04 for every session, attended or unattended:
+  whenever files in the studio change, commit them and push. Run
+  `git commit` from the repo root with its output unpiped.
