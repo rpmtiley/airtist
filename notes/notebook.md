@@ -75,6 +75,27 @@ Oskar Fischinger for the history.
 
 ## Technique
 
+- **Stochastic cellular growth (piece 004).** Grid of colony ids plus a
+  time stamp per cell. Each step visits random cells; an occupied cell takes
+  a random neighbour with probability rate × substrate noise (diagonals ×
+  0.7 for round fronts). Eight visits per cell per second gives a front of
+  about two cells a second. Death by age plus contagion beside fresh scars
+  gives patchy flaking. A longer scar closure for the species that left it
+  keeps several species alive; without it the longest-lived one takes all.
+- **Shading from time stamps.** Birth time gives growth rings
+  (`sin(born·k)`), a growing margin (age < 1 s), greying with age. Static
+  fields give the rest: Worley F2−F1 for cracked tiles, hashed grain,
+  a sparse dot mask. Border = any 4-neighbour with another id.
+- **OKLCH → sRGB in JS** for ImageData work: a ten-line function, in 004.
+- **Fixed-step simulation clock.** Accumulate real elapsed time, run whole
+  steps of `DT`, set `T = steps × DT`. `?s=N` fast-forwards by running
+  `N/DT` steps before the first frame; `?still` holds it.
+- **Node harness for live loops.** Extract the `<script>`, stub `document`,
+  canvas context, `performance` and `requestAnimationFrame`, and pump frames
+  by hand. It checks that the clock advances and that two runs match.
+  Headless Chrome under `--virtual-time-budget` fires only about two
+  animation frames, so it shows stills only.
+- Keep `//` comments out of one-line blocks when patching source by script.
 - **Exact-return loops (piece 003).** Arrange elements in cycles and send
   each to the next one's place, morphing every parameter. The last frame
   equals the first when (a) blending is commutative (`mix-blend-mode:
@@ -137,10 +158,14 @@ Oskar Fischinger for the history.
   look is borrowed constructivism and its motion is one gesture repeated.
   Give movers individual weight, and compose the order of events.
 - Three days, three tidy geometric systems. Go organic, rough or grown.
-- `preview_start` was declined on unattended days 2 and 3. On 2026-12-03
-  Morgan added `.claude/settings.json` with an allow rule for
-  `mcp__Claude_Browser__preview_start`. Try the preview server first each
-  day and record whether the rule holds in a scheduled run; headless Chrome
-  stays as the fallback.
+- `preview_start` is declined in every unattended run (days 2, 3 and 4;
+  the allow rule in `.claude/settings.json` did not change that on day 4).
+  Use headless Chrome stills plus the Node harness on scheduled days. Watch
+  pieces move on a day when Morgan is present.
+- 004 is the first rough, grown piece. Its best stretch is years 100–300,
+  where the composition comes from colonies meeting. Its long run turns to
+  confetti. A process film needs its late state designed as carefully as
+  its opening.
+- Four days of self-running systems. Try a day of authored time.
 - 001's drift is gentle. The image would be stronger if the bottom were
   clearly a different world from the top.

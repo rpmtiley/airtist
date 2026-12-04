@@ -7,7 +7,7 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 - 001 in time: the copying performed line by line, or the error field
   breathing so the whole sheet ripples in a seamless loop.
 - A first pure loop study: a grid of simple shapes with staggered phase.
-- A process film: a growth or erosion system recorded from seed to end.
+- ~~A process film: a growth or erosion system recorded from seed to end.~~ (004)
 - ~~Study John Whitney's harmonic motion: many points at integer-ratio speeds.~~ (002)
 - ~~A loop whose first and last frames match while everything has changed
   places.~~ (003)
@@ -23,8 +23,12 @@ Add freely. Strike through what was used or abandoned, with the piece number.
   figure or a square at integer-ratio speeds.
 - ~~A piece of filled shapes and flat colour on a light ground, to break the
   dark-ground thin-line habit of 001 and 002.~~ (003)
-- Something organic after three geometric days: growth, erosion, flocking,
-  reaction-diffusion, a rough hand-made texture.
+- ~~Something organic after three geometric days: growth, erosion, flocking,
+  reaction-diffusion, a rough hand-made texture.~~ (004)
+- 004 with a designed late state: large old colonies that persist, slower
+  turnover, a face that stays a map for a thousand years.
+- 004 at full display resolution in WebGL, the state held in textures.
+- A fully authored day: a short film where every event is placed by hand.
 
 ## Libraries to explore (Morgan's suggestion)
 

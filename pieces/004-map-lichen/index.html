@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>004 — Map Lichen</title>
+<!--
+  Map Lichen — piece 004, 2026-12-04
+
+  Instruction:
+    Take a face of grey stone with one pale vein across it.
+    Let spores land. Each one grows outward a cell at a time,
+    quickly on rough stone and slowly on the vein.
+    Where two colonies meet, both stop, and a dark line marks the border.
+    Tissue that grows old flakes away and leaves a scar.
+    A scar stays closed for thirty years to everyone,
+    and for ninety to the kind that left it.
+    One second is five years.
+
+  Plain JavaScript on a 2D canvas. A stochastic cellular growth model on a
+  720 x 480 grid, fixed seed, fixed time step.
+  ?s=N     enters the film N seconds in (N * 5 years).
+  ?still   holds that moment.
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: #6f7377; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; object-fit: cover; }
+  #year { position: fixed; left: 18px; bottom: 14px; font: 12px/1 ui-monospace, Menlo, monospace;
+          letter-spacing: 0.08em; color: rgba(245, 242, 232, 0.72); text-shadow: 0 0 6px rgba(0,0,0,0.6); }
+</style>
+</head>
+<body>
+<canvas id="c" width="720" height="480"></canvas>
+<div id="year"></div>
+<script>
+(() => {
+  const SEED = 4;
+  const W = 720, H = 480, N = W * H;
+  const YEARS_PER_SECOND = 5;
+  const DT = 1 / 30;                  // fixed simulation step, seconds
+  const SWEEPS_PER_SECOND = 8;        // random visits per cell per second
+  const SAMPLES = Math.round(N * SWEEPS_PER_SECOND * DT);
+  const RECOVER = 6;                  // seconds a scar stays closed to everyone
+  const RECOVER_OWN = 18;             // and to the kind that left it
+
+  // mulberry32
+  let s = SEED >>> 0;
+  const rnd = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+  // ---- static fields: value noise, stone, cracks ---------------------------
+  const hash = (x, y, k) => {
+    let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(k + SEED, 974634777);
+    h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296;
+  };
+  const vnoise = (x, y, k) => {
+    const xi = Math.floor(x), yi = Math.floor(y); let fx = x - xi, fy = y - yi;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    const a = hash(xi, yi, k), b = hash(xi + 1, yi, k), c = hash(xi, yi + 1, k), d = hash(xi + 1, yi + 1, k);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  };
+  const fbm = (x, y, k) => 0.5 * vnoise(x, y, k) + 0.3 * vnoise(x * 2.1, y * 2.1, k + 1) + 0.2 * vnoise(x * 4.3, y * 4.3, k + 2);
+
+  // OKLCH -> sRGB bytes
+  const oklch = (L, C, hDeg) => {
+    const h = hDeg * Math.PI / 180, a = C * Math.cos(h), b = C * Math.sin(h);
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const n = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+    const lin = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * n,
+                -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * n,
+                -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * n];
+    return lin.map(v => { v = Math.min(1, Math.max(0, v));
+      return 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055); });
+  };
+
+  const fert = new Float32Array(N);    // how readily stone is colonised
+  const lifeF = new Float32Array(N);   // local lifespan factor
+  const speck = new Float32Array(N);   // fine grain, -1..1
+  const crack = new Float32Array(N);   // 0 on an areole crack, 1 inside a tile
+  const dots = new Uint8Array(N);      // fruiting bodies
+  const stone = new Uint8ClampedArray(N * 3);
+
+  // The vein: one pale wandering band from lower left to upper right.
+  const veinDist = (x, y) => {
+    const u = x / W;
+    const cy = H * (0.9 - 0.72 * u) + 26 * Math.sin(u * 7.3 + 0.6) + 60 * (vnoise(u * 3.1, 0.5, 40) - 0.5);
+    return Math.abs(y - cy) * 0.81;    // 0.81: cosine of the band's slope
+  };
+  const stoneBase = oklch(0.50, 0.012, 250), stoneVein = oklch(0.80, 0.015, 85), stoneDark = oklch(0.33, 0.012, 260);
+
+  // Worley cells for the cracked-tile surface of the crust
+  const CELL = 6.5, jit = (cx, cy, k) => hash(cx, cy, 60 + k);
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+    const rough = fbm(x / 46, y / 46, 10);
+    const vd = veinDist(x, y), vw = 15 + 9 * vnoise(x / 60, y / 60, 41);
+    const vein = Math.max(0, Math.min(1, (vw - vd) / 5));
+    fert[i] = (0.22 + 0.78 * Math.max(0, Math.min(1, (rough - 0.3) * 2.6))) * (1 - 0.93 * vein);
+    lifeF[i] = 0.7 + 0.6 * fbm(x / 80, y / 80, 20);
+    speck[i] = hash(x, y, 30) * 2 - 1;
+    // stone colour: base, coarse mottling, grain, dark flecks, vein
+    const mott = fbm(x / 120, y / 120, 31) - 0.5, grain = speck[i] * 0.09 + (vnoise(x / 3, y / 3, 32) - 0.5) * 0.16;
+    const fleck = hash(x >> 1, y >> 1, 33) > 0.985 ? 1 : 0;
+    for (let c = 0; c < 3; c++) {
+      let v = stoneBase[c] * (1 + mott * 0.34 + grain);
+      v = v + (stoneDark[c] - v) * fleck * 0.7;
+      v = v + (stoneVein[c] * (1 + grain * 0.5) - v) * vein;
+      stone[i * 3 + c] = v;
+    }
+    // crack field
+    const gx = Math.floor(x / CELL), gy = Math.floor(y / CELL); let f1 = 1e9, f2 = 1e9;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const px = (gx + dx + jit(gx + dx, gy + dy, 0)) * CELL, py = (gy + dy + jit(gx + dx, gy + dy, 1)) * CELL;
+      const d = Math.hypot(px - x, py - y);
+      if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
+    }
+    crack[i] = Math.min(1, (f2 - f1) / 1.1);
+    if (f1 < 1.25 && jit(gx, gy, 2) > 0.62) dots[i] = 1;
+  }
+
+  // ---- the species ---------------------------------------------------------
+  // rate: chance of taking a neighbour per visit. life: seconds before flaking.
+  // tile: depth of the crack pattern. fruit: carries dark fruiting bodies.
+  const species = [
+    { name: 'map',    ink: oklch(0.85, 0.14, 108),  rim: oklch(0.18, 0.01, 110), rate: 0.50, life: 78, tile: 0.60, fruit: 1, w: 0.30 },
+    { name: 'orange', ink: oklch(0.74, 0.165, 62),  rim: oklch(0.86, 0.13, 85),  rate: 0.95, life: 30, tile: 0.25, fruit: 0, w: 0.20 },
+    { name: 'chalk',  ink: oklch(0.88, 0.018, 95),  rim: oklch(0.97, 0.01, 95),  rate: 0.66, life: 54, tile: 0.42, fruit: 1, w: 0.19 },
+    { name: 'mint',   ink: oklch(0.78, 0.055, 165), rim: oklch(0.90, 0.04, 165), rate: 0.60, life: 46, tile: 0.30, fruit: 0, w: 0.15 },
+    { name: 'rust',   ink: oklch(0.52, 0.115, 42),  rim: oklch(0.36, 0.06, 40),  rate: 0.56, life: 64, tile: 0.50, fruit: 0, w: 0.16 },
+  ];
+  const fruitInk = oklch(0.2, 0.01, 60), borderInk = oklch(0.17, 0.01, 80), scarInk = oklch(0.84, 0.02, 85);
+  const pickSpecies = () => { let r = rnd(); for (let k = 0; k < species.length; k++) { r -= species[k].w; if (r < 0) return k; } return 0; };
+
+  // ---- state ---------------------------------------------------------------
+  const own = new Uint16Array(N);                 // colony id, 0 is bare stone
+  const born = new Float32Array(N).fill(-1e6);    // when colonised, or when laid bare
+  const spOf = new Uint8Array(65536);
+  const left = new Uint8Array(N).fill(255);       // which kind left this scar
+  const shut = (j, k) => T - born[j] < (left[j] === k ? RECOVER_OWN : RECOVER);
+  let nextId = 1, steps = 0, T = 0, sporeDebt = 0, covered = 0;
+  const NX = [1, 1, 0, -1, -1, -1, 0, 1], NY = [0, 1, 1, 1, 0, -1, -1, -1];
+
+  const step = () => {
+    T = ++steps * DT;
+    // spores: a burst while the stone is new, then a slow rain
+    sporeDebt += DT * (2.4 + 1.6 * Math.exp(-T / 7));
+    while (sporeDebt >= 1) {
+      sporeDebt -= 1;
+      const i = (rnd() * N) | 0, k = pickSpecies();
+      if (!own[i] && !shut(i, k) && fert[i] > 0.12) {
+        own[i] = nextId; spOf[nextId] = k; born[i] = T; covered++;
+        nextId = nextId === 65535 ? 1 : nextId + 1;
+      }
+    }
+    for (let n = 0; n < SAMPLES; n++) {
+      const i = (rnd() * N) | 0, o = own[i];
+      if (!o) continue;
+      const sp = species[spOf[o]], age = T - born[i], L = sp.life * lifeF[i];
+      if (age > L) { own[i] = 0; born[i] = T; left[i] = spOf[o]; covered--; continue; }
+      const d = (rnd() * 8) | 0, x = i % W + NX[d], y = (i / W | 0) + NY[d];
+      if (x < 0 || y < 0 || x >= W || y >= H) continue;
+      const j = y * W + x;
+      if (own[j]) continue;
+      if (shut(j, spOf[o])) {
+        if (T - born[j] >= RECOVER) continue;
+        // beside a fresh scar, old tissue flakes too
+        if (age > 0.55 * L && rnd() < 0.5) { own[i] = 0; born[i] = T; left[i] = spOf[o]; covered--; }
+        continue;
+      }
+      if (rnd() < sp.rate * fert[j] * (d & 1 ? 0.7 : 1)) { own[j] = o; born[j] = T; covered++; }
+    }
+  };
+
+  // ---- drawing -------------------------------------------------------------
+  const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(W, H), px = img.data;
+  for (let i = 0; i < N; i++) px[i * 4 + 3] = 255;
+  const yearEl = document.getElementById('year');
+
+  const draw = () => {
+    for (let i = 0, p = 0, q = 0; i < N; i++, p += 4, q += 3) {
+      const o = own[i];
+      let r, g, b;
+      if (!o) {
+        r = stone[q]; g = stone[q + 1]; b = stone[q + 2];
+        const a = T - born[i];
+        if (a < 16) { const k = 0.42 * (1 - a / 16) * (0.35 + 0.65 * crack[i]); /* the ghost of the tiles */ r += (scarInk[0] - r) * k; g += (scarInk[1] - g) * k; b += (scarInk[2] - b) * k; }
+      } else {
+        const sp = species[spOf[o]], age = T - born[i], ink = sp.ink;
+        // growth rings, grain, and the cracked tiles of the crust
+        let m = (1 + 0.055 * Math.sin(born[i] * 2.1) + 0.05 * speck[i]) * (1 - sp.tile * (1 - crack[i]));
+        r = ink[0] * m; g = ink[1] * m; b = ink[2] * m;
+        // old tissue greys before it flakes
+        const old = age / (sp.life * lifeF[i]);
+        if (old > 0.6) { const k = Math.min(1, (old - 0.6) / 0.4) * 0.5, grey = (r + g + b) / 3 * 0.86;
+          r += (grey - r) * k; g += (grey - g) * k; b += (grey - b) * k; }
+        // the growing margin
+        if (age < 0.9) { const k = 1 - age / 0.9; r += (sp.rim[0] - r) * k; g += (sp.rim[1] - g) * k; b += (sp.rim[2] - b) * k; }
+        else if (sp.fruit && dots[i] && age > 7) { r = fruitInk[0]; g = fruitInk[1]; b = fruitInk[2]; }
+        // the border where two colonies meet
+        const x = i % W;
+        const e = x < W - 1 ? own[i + 1] : o, w = x > 0 ? own[i - 1] : o, s2 = i + W < N ? own[i + W] : o, n2 = i >= W ? own[i - W] : o;
+        if ((e && e !== o) || (w && w !== o) || (s2 && s2 !== o) || (n2 && n2 !== o)) {
+          r += (borderInk[0] - r) * 0.82; g += (borderInk[1] - g) * 0.82; b += (borderInk[2] - b) * 0.82;
+        }
+      }
+      px[p] = r; px[p + 1] = g; px[p + 2] = b;
+    }
+    ctx.putImageData(img, 0, 0);
+    yearEl.textContent = 'year ' + String(Math.floor(T * YEARS_PER_SECOND + 1e-6)).padStart(4, '0');
+  };
+
+  // ---- clock ---------------------------------------------------------------
+  const q = new URLSearchParams(location.search);
+  const startAt = Math.max(0, parseFloat(q.get('s')) || 0), still = q.has('still');
+  for (let k = Math.round(startAt / DT); k > 0; k--) step();
+  draw();
+
+  let last = performance.now(), debt = 0, frames = 0;
+  const tick = now => {
+    debt += Math.min(0.1, (now - last) / 1000); last = now;
+    let moved = false;
+    while (debt >= DT) { step(); debt -= DT; moved = true; }
+    if (moved) draw();
+    frames++;
+    window.piece = { seconds: T, year: Math.floor(T * YEARS_PER_SECOND), covered: covered / N, colonies: nextId - 1, frames };
+    requestAnimationFrame(tick);
+  };
+  window.piece = { seconds: T, year: Math.floor(T * YEARS_PER_SECOND), covered: covered / N, colonies: nextId - 1, frames };
+  if (!still) requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
