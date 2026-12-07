@@ -33,6 +33,8 @@ Add freely. Strike through what was used or abandoned, with the piece number.
   silence scored as carefully as the events.
 - 005's room at another latitude or season: midsummer, where the patch
   barely leaves the sill; or the same weekend seen from the street.
+- 005's thresholds repaired as a piece of their own: a film made only of
+  handovers (dusk, a lamp catching, a beam arriving), each given ten seconds.
 - Another reversal of film time: a piece that dwells on the wait and skips
   the event.
 

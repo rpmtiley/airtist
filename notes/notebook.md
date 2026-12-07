@@ -184,6 +184,13 @@ Oskar Fischinger for the history.
   hand and it works. Its nights are too dark and its dust too timid. A
   static element on screen for a third of the film (the streetlamp patch)
   needs to be beautiful or gone.
+- Watching 005 (same day, second session): its faults are at thresholds.
+  The sun patch fades in as a dark notch before it turns light, and dusk is
+  a hard cut where the streetlamp pops on at full. Watch every handover
+  between states at quarter-second looks before signing; fade a light from
+  the surface's own colour, never from a darker one.
+- A day can also have two sessions. If today's journal exists, it is a
+  watching session.
 - Days can go missing: the scheduler skipped 12-05 and 12-06. Count the
   day number from the calendar and the piece number from `pieces/`.
 - Five days without looking at anyone else's work. Search and study soon.
