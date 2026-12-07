@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>005 — Saturday, Sunday</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14161f; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// 005 — Saturday, Sunday.  2026-12-07.  Seed 5.  A 96-second loop.
+//
+// An empty studio with one window. The loop is one week. The five attended
+// days pass in five seconds with the lamp on. The two days nobody comes take
+// the other ninety. Every event below is placed by hand in SCORE; the picture
+// is a pure function of the loop second t, so any moment can be revisited
+// (?s=40 enters at second 40, ?u=40 holds it).
+
+const SEED = 5, LOOP = 96;
+
+// ---------------------------------------------------------------- the score
+const SCORE = {
+  doorOpen:  [0.0, 1.3],          // Monday, before sunrise
+  lampOn:    1.5,                 // it stutters once, then holds
+  week:      [2.0, 7.0],          // five days, one second each
+  lampOff:   7.5,
+  doorClose: [7.9, 9.2],          // Friday evening
+  saturday:  [14, 44],            // clear and cold
+  sunday:    [54, 84],            // rain
+  clouds:    [[23.5, 27.5, 0.80], [31.8, 33.3, 0.45], [36.8, 39.6, 0.65]],
+  cars:      [[11.4, 2.4, 1], [46.6, 2.6, -1], [50.2, 1.7, 1], [87.0, 3.0, 1]],
+  rain:      [57.5, 60.5, 81.5, 84.5],   // starts, full, easing, gone
+  sunBreak:  [73.5, 80.5],        // Sunday, late: the sun finds a gap
+  streetFlicker: [[92.6, 0.12], [92.9, 0.2], [93.6, 0.08]],
+  // clock anchors: loop second -> hours since Friday 00:00
+  clock: [[7.5, 18], [14, 32], [44, 40.5], [54, 56], [84, 64.5], [96, 79.67]],
+};
+
+// ------------------------------------------------------------------ helpers
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rnd = mulberry32(SEED);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const easeIO = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const bump = (t, a, b) => t <= a || t >= b ? 0 : Math.pow(Math.sin(Math.PI * (t - a) / (b - a)), 2);
+const DEG = Math.PI / 180;
+// colours live in OKLab so that blue mixes to orange through grey
+const lch = (L, C, h) => [L, C * Math.cos(h * DEG), C * Math.sin(h * DEG)];
+const mix = (p, q, t) => [lerp(p[0], q[0], t), lerp(p[1], q[1], t), lerp(p[2], q[2], t)];
+const dim = (c, k) => [c[0] * k, c[1], c[2]];
+const css = (c, a = 1) => `oklab(${c[0].toFixed(4)} ${c[1].toFixed(4)} ${c[2].toFixed(4)} / ${a.toFixed(3)})`;
+
+// ----------------------------------------------------------------- the room
+const W = 6, H = 3.2, D = 5.5, ZF = -3.2;            // metres; ZF is behind the viewer's shoulder
+const EYE = { x: 3.35, y: 1.45, z: -3.6 };
+const WIN = { y0: 1.0, y1: 2.6, z0: 2.2, z1: 4.4 };  // in the left wall, x = 0
+const PANES = [];
+{ const m = 0.07, cw = (WIN.z1 - WIN.z0 - 2 * m) / 3, rh = (WIN.y1 - WIN.y0 - m) / 2;
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++)
+    PANES.push({ y0: WIN.y0 + r * (rh + m), y1: WIN.y0 + r * (rh + m) + rh, z0: WIN.z0 + c * (cw + m), z1: WIN.z0 + c * (cw + m) + cw }); }
+const DOOR = { x0: 4.3, x1: 5.15, h: 2.05 };
+const P = (x, y, z) => ({ x, y, z });
+const SURF = [
+  { name: 'ceiling', k: 0.95, lit: 1.0,  poly: [P(0, H, ZF), P(W, H, ZF), P(W, H, D), P(0, H, D)] },
+  { name: 'floor',   k: 0.66, lit: 0.9,  poly: [P(0, 0, ZF), P(W, 0, ZF), P(W, 0, D), P(0, 0, D)] },
+  { name: 'left',    k: 0.74, lit: 0,    poly: [P(0, 0, ZF), P(0, H, ZF), P(0, H, D), P(0, 0, D)] },
+  { name: 'right',   k: 0.88, lit: 0.96, poly: [P(W, 0, ZF), P(W, H, ZF), P(W, H, D), P(W, 0, D)] },
+  { name: 'back',    k: 1.00, lit: 1.0,  poly: [P(0, 0, D), P(W, 0, D), P(W, H, D), P(0, H, D)] },
+];
+
+// where a ray from p along d meets a surface's plane (null if it never does)
+function hit(name, p, d) {
+  let t;
+  if (name === 'floor')        { if (d.y > -1e-4) return null; t = -p.y / d.y; }
+  else if (name === 'ceiling') { if (d.y < 1e-4) return null; t = (H - p.y) / d.y; }
+  else if (name === 'right')   { if (d.x < 1e-4) return null; t = (W - p.x) / d.x; }
+  else if (name === 'back')    { if (d.z < 1e-4) return null; t = (D - p.z) / d.z; }
+  else return null;
+  return P(p.x + t * d.x, p.y + t * d.y, p.z + t * d.z);
+}
+function clipZ(poly) {                                 // keep the part in front of the viewer
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], ain = a.z >= ZF, bin = b.z >= ZF;
+    if (ain) out.push(a);
+    if (ain !== bin) { const t = (ZF - a.z) / (b.z - a.z); out.push(P(lerp(a.x, b.x, t), lerp(a.y, b.y, t), ZF)); }
+  }
+  return out;
+}
+
+// ------------------------------------------------------- dust and raindrops
+const MOTES = Array.from({ length: 110 }, () => ({
+  x: 0.4 + rnd() * 5.2, y: 0.25 + rnd() * 2.7, z: 0.4 + rnd() * 4.8,
+  ax: 0.1 + rnd() * 0.3, ay: 0.08 + rnd() * 0.2, az: 0.1 + rnd() * 0.3,
+  nx: 1 + (rnd() * 3 | 0), ny: 1 + (rnd() * 4 | 0), nz: 1 + (rnd() * 3 | 0),
+  px: rnd() * 6.283, py: rnd() * 6.283, pz: rnd() * 6.283,
+  kx: rnd() * 2 - 1.3, ky: rnd() * 1.2 - 0.3, kz: -(0.4 + rnd()),   // how the door's draught throws it
+  tw: rnd() * 6.283, size: 0.7 + rnd() * 0.9,
+}));
+const DROPS = Array.from({ length: 54 }, () => ({
+  z: WIN.z0 + rnd() * (WIN.z1 - WIN.z0), speed: 0.05 + rnd() * 0.16, phase: rnd(), len: 0.04 + rnd() * 0.09, steps: 3 + (rnd() * 4 | 0),
+}));
+function dropY(dr, t) {                                // a drop sticks, then slips
+  const p = t * dr.speed + dr.phase, q = (p - Math.floor(p)) * dr.steps, i = Math.floor(q);
+  const f = (i + easeIO(smooth(0.55, 1, q - i))) / dr.steps;
+  return WIN.y1 - f * (WIN.y1 - WIN.y0);
+}
+
+// --------------------------------------------------- what the second t holds
+const NAMES = ['Friday', 'Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
+const NIGHT = lch(0.21, 0.035, 268);
+function state(t) {
+  const S = SCORE, s = {};
+  // door and lamp
+  s.door = t < S.doorClose[0] ? easeIO(clamp((t - S.doorOpen[0]) / (S.doorOpen[1] - S.doorOpen[0])))
+                              : 1 - easeIO(clamp((t - S.doorClose[0]) / (S.doorClose[1] - S.doorClose[0])));
+  s.lamp = (t >= S.lampOn && t < S.lampOff) ? ((t > S.lampOn + 0.07 && t < S.lampOn + 0.2) ? 0.08 : 1) : 0;
+  // which day, and how far through its daylight (u)
+  let u = null, over = 0, brk = 0, fast = false, label;
+  if (t >= S.saturday[0] && t < S.saturday[1]) u = (t - S.saturday[0]) / 30;
+  else if (t >= S.sunday[0] && t < S.sunday[1]) { u = (t - S.sunday[0]) / 30; over = 1; brk = bump(t, S.sunBreak[0], S.sunBreak[1]); }
+  else if (t >= S.week[0] && t < S.week[1]) { const k = Math.floor(t - 2), f = t - 2 - k; fast = true; over = k === 2 ? 1 : 0; if (f < 0.72) u = f / 0.72;
+    const hr = f < 0.72 ? 8 + 8.5 * f / 0.72 : 16.5 + 15.5 * (f - 0.72) / 0.28;
+    label = [NAMES[3 + k] || NAMES[k - 4], hr]; }
+  if (!label) {
+    let hrs;
+    if (t < 2) hrs = 79.67 + t * 0.05; else if (t < 7.5) hrs = 17 + (t - 7);
+    else { const c = S.clock; let i = 0; while (i < c.length - 2 && t >= c[i + 1][0]) i++; hrs = lerp(c[i][1], c[i + 1][1], (t - c[i][0]) / (c[i + 1][0] - c[i][0])); }
+    label = [NAMES[Math.floor(hrs / 24) % 7], hrs % 24];
+  }
+  const hh = Math.floor(label[1]) % 24, mm = Math.floor((label[1] % 1) * 60);
+  s.day = label[0]; s.clock = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+  const sn = u === null ? 0 : Math.sin(Math.PI * u);
+  const dl = Math.pow(sn, 0.45), hi = Math.pow(sn, 0.7);
+  let cloud = 1; for (const [a, b, depth] of S.clouds) cloud -= depth * bump(t, a, b);
+  s.daylight = dl; s.u = u;
+  // rain
+  s.rain = smooth(S.rain[0], S.rain[1], t) * (1 - smooth(S.rain[2], S.rain[3], t));
+  // the air in the room
+  const clear = mix(lch(0.55, 0.05, 40), lch(0.80, 0.02, 88), hi);
+  let amb = mix(NIGHT, mix(clear, lch(0.60, 0.012, 248), over * (1 - 0.5 * brk) * 0.9), dl);
+  amb = dim(amb, 1 - 0.09 * (1 - cloud));
+  amb = mix(amb, lch(0.50, 0.07, 70), 0.14 * s.door);
+  s.amb = mix(amb, lch(0.83, 0.055, 82), s.lamp);
+  // the sky in the window
+  const oc = over * (1 - 0.45 * brk);
+  s.skyTop = mix(lch(0.16, 0.045, 272), mix(mix(lch(0.50, 0.10, 282), lch(0.74, 0.085, 238), hi), lch(0.70, 0.008, 250), oc), dl);
+  s.skyBot = mix(lch(0.25, 0.06, 282), mix(mix(lch(0.80, 0.13, 52), lch(0.90, 0.035, 220), hi), lch(0.80, 0.006, 250), oc), dl);
+  // lights that throw the window into the room
+  s.lights = [];
+  if (u !== null) {
+    const az = (-20 + 82 * u) * DEG, el = (3 + 21 * sn) * DEG;
+    const I = smooth(0, 0.06, u) * (1 - smooth(0.94, 1, u)) * (over ? brk : 1) * cloud * (fast ? 0.6 : 1);
+    if (I > 0.004) s.lights.push({ kind: 'sun', I, col: mix(lch(0.72, 0.16, 45), lch(0.95, 0.05, 95), hi),
+      d: P(Math.cos(el) * Math.cos(az), -Math.sin(el), Math.cos(el) * Math.sin(az)), shadows: s.rain });
+  }
+  let fl = 1; for (const [a, len] of S.streetFlicker) if (t >= a && t < a + len) fl = 0.15;
+  const street = (1 - dl) * (1 - s.lamp) * fl * (u === null ? 1 : 0);
+  if (street > 0.004) { const n = Math.hypot(1, 0.62, 0.22);
+    s.lights.push({ kind: 'street', I: street * 0.6, col: lch(0.31, 0.06, 62), d: P(1 / n, 0.62 / n, 0.22 / n), shadows: s.rain }); }
+  s.cars = 0;
+  for (const [t0, dur, dir] of S.cars) {
+    const p = (t - t0) / dur; if (p <= 0 || p >= 1) continue;
+    const a = dir * Math.atan(2.4 * (2 * p - 1)), n = Math.hypot(1, 0.36);
+    s.lights.push({ kind: 'car', I: Math.pow(Math.sin(Math.PI * p), 0.5) * 0.9, col: lch(0.62, 0.035, 95),
+      d: P(Math.cos(a) / n, 0.36 / n, Math.sin(a) / n), shadows: s.rain });
+    s.cars++;
+  }
+  return s;
+}
+
+// ------------------------------------------------------------------ drawing
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let cw = 0, ch = 0, f = 1, cx = 0, cy = 0, dpr = 1, grain = null;
+function fit() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  cw = cv.width = Math.round(innerWidth * dpr); ch = cv.height = Math.round(innerHeight * dpr);
+  f = Math.max(1.05 * cw * -EYE.z / W, 1.05 * ch * -EYE.z / H);
+  cx = cw / 2 - (W / 2 - EYE.x) * f / -EYE.z; cy = ch / 2 + (H / 2 - EYE.y) * f / -EYE.z;
+  const g = document.createElement('canvas'); g.width = g.height = 256;
+  const gx = g.getContext('2d'), im = gx.createImageData(256, 256), r = mulberry32(SEED + 1);
+  for (let i = 0; i < im.data.length; i += 4) { const v = 128 + (r() - 0.5) * 90; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+  gx.putImageData(im, 0, 0); grain = ctx.createPattern(g, 'repeat');
+}
+const proj = p => { const s = f / (p.z - EYE.z); return [cx + (p.x - EYE.x) * s, cy - (p.y - EYE.y) * s, s]; };
+function path(poly) { ctx.beginPath(); poly.forEach((p, i) => { const q = proj(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); }
+const surfCol = (sf, amb) => sf.name === 'floor' ? [amb[0] * sf.k, amb[1] + 0.012, amb[2] + 0.028] : dim(amb, sf.k);
+
+function draw(t) {
+  const s = state(t), amb = s.amb;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = css(amb); ctx.fillRect(0, 0, cw, ch);
+  for (const sf of SURF) { path(sf.poly); ctx.fillStyle = css(surfCol(sf, amb)); ctx.fill(); }
+
+  // daylight leaning in from the window side: one soft gradation across the sheet
+  const wl = proj(P(0, 1.8, WIN.z1))[0];
+  if (s.daylight > 0.01) {
+    const g = ctx.createLinearGradient(wl, 0, wl + cw * 0.62, 0), a = 0.2 * s.daylight * (1 - 0.7 * s.lamp);
+    g.addColorStop(0, css(s.skyBot, a)); g.addColorStop(1, css(s.skyBot, 0));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+  }
+
+  // the window: sky, graded from top to bottom, and the rain on the glass
+  const yT = proj(P(0, WIN.y1, WIN.z0))[1], yB = proj(P(0, WIN.y0, WIN.z0))[1];
+  const sky = ctx.createLinearGradient(0, yT, 0, yB);
+  sky.addColorStop(0, css(s.skyTop)); sky.addColorStop(1, css(s.skyBot));
+  ctx.fillStyle = sky;
+  for (const pn of PANES) { path([P(0, pn.y0, pn.z0), P(0, pn.y1, pn.z0), P(0, pn.y1, pn.z1), P(0, pn.y0, pn.z1)]); ctx.fill(); }
+  if (s.rain > 0.01) {
+    ctx.strokeStyle = css(mix(s.skyBot, [1, 0, 0], 0.5), 0.75 * s.rain); ctx.lineWidth = Math.max(1, 0.9 * dpr); ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const dr of DROPS) { const y = dropY(dr, t), a = proj(P(0, y, dr.z)), b = proj(P(0, Math.min(WIN.y1, y + dr.len), dr.z)); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
+    ctx.stroke();
+  }
+
+  // the door in the back wall, the hall behind it, the leaf swinging in
+  const th = s.door * 78 * DEG, dw = DOOR.x1 - DOOR.x0;
+  const xe = DOOR.x1 - dw * Math.cos(th), ze = D - dw * Math.sin(th);
+  const back = surfCol(SURF[4], amb), hall = lch(0.90, 0.085, 78);
+  if (s.door > 0.002) { path([P(DOOR.x0, 0, D), P(DOOR.x0, DOOR.h, D), P(DOOR.x1, DOOR.h, D), P(DOOR.x1, 0, D)]); ctx.fillStyle = css(hall); ctx.fill(); }
+  const leaf = [P(DOOR.x1, 0, D), P(DOOR.x1, DOOR.h, D), P(xe, DOOR.h, ze), P(xe, 0, ze)];
+  path(leaf); ctx.fillStyle = css(dim(back, 0.93 - 0.2 * s.door)); ctx.fill();
+  ctx.strokeStyle = css(dim(back, 0.8)); ctx.lineWidth = Math.max(1, dpr); ctx.lineJoin = 'round'; ctx.stroke();
+  { const k = proj(P(lerp(DOOR.x1, xe, 0.86), 1.0, lerp(D, ze, 0.86))); ctx.fillStyle = css(dim(back, 0.72)); ctx.beginPath(); ctx.arc(k[0], k[1], 0.035 * k[2], 0, 6.283); ctx.fill(); }
+
+  // every light throws the six panes onto whatever it reaches
+  for (const sf of SURF) {
+    if (!sf.lit) continue;
+    const base = surfCol(sf, amb);
+    ctx.save(); path(sf.poly); ctx.clip();
+    for (const L of s.lights) {
+      const I = L.I * (L.kind === 'sun' ? 1 - 0.35 * s.lamp : 1);
+      ctx.fillStyle = css(mix(base, dim(L.col, sf.lit), I));
+      for (const pn of PANES) {
+        const q = [P(0, pn.y0, pn.z0), P(0, pn.y1, pn.z0), P(0, pn.y1, pn.z1), P(0, pn.y0, pn.z1)].map(c => hit(sf.name, c, L.d));
+        if (q[0] === null) break;
+        const c = clipZ(q); if (c.length > 2) { path(c); ctx.fill(); }
+      }
+      if (L.shadows > 0.01) {                          // rain on the glass, carried along with the light
+        ctx.fillStyle = css(base, 0.6 * L.shadows * Math.min(1, I * 1.5));
+        for (const dr of DROPS) {
+          const y = dropY(dr, t), y2 = Math.min(WIN.y1, y + dr.len), hw = 0.011;
+          const q = [P(0, y, dr.z - hw), P(0, y2, dr.z - hw), P(0, y2, dr.z + hw), P(0, y, dr.z + hw)].map(c => hit(sf.name, c, L.d));
+          if (q[0] === null) break;
+          const c = clipZ(q); if (c.length > 2) { path(c); ctx.fill(); }
+        }
+      }
+    }
+    if (sf.name === 'floor' && s.door > 0.004) {       // hall light on the floor, fading as it travels
+      const lx = 4.72, lz = D + 1.2, len = 4.6;
+      const ray = (x, z) => { const n = Math.hypot(x - lx, z - lz); return P(x + (x - lx) / n * len, 0, z + (z - lz) / n * len); };
+      const A = P(DOOR.x0, 0, D), E = P(xe, 0, ze), a = proj(A), e = proj(ray((DOOR.x0 + xe) / 2, (D + ze) / 2));
+      const g = ctx.createLinearGradient(a[0], a[1], e[0], e[1]), al = 0.9 * (1 - 0.72 * s.lamp);
+      const wc = mix(base, dim(hall, 0.86), 0.9);
+      g.addColorStop(0, css(wc, al)); g.addColorStop(0.55, css(wc, al * 0.45)); g.addColorStop(1, css(wc, 0));
+      path([A, ray(A.x, A.z), ray(E.x, E.z), E, P(DOOR.x1, 0, D)]); ctx.fillStyle = g; ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // dust: seen only where a beam passes through it
+  const kick = (x, t0) => { const q = (x - t0) / 0.7; return q <= 0 ? 0 : q * Math.exp(1 - q / 2.2) / 2.2; };
+  const draught = 0.55 * kick(t, 0.25) - 0.4 * kick(t, 8.2);
+  for (const m of MOTES) {
+    const w = 2 * Math.PI * t / LOOP;
+    const p = P(m.x + m.ax * Math.sin(m.nx * w + m.px) + m.kx * draught * 0.6,
+                m.y + m.ay * Math.sin(m.ny * w + m.py) + m.ky * draught * 0.35,
+                m.z + m.az * Math.sin(m.nz * w + m.pz) + m.kz * draught * 0.6);
+    if (p.x < 0.05 || p.x > W - 0.05 || p.y < 0.05 || p.y > H - 0.05 || p.z > D - 0.05) continue;
+    for (const L of s.lights) {
+      const k = p.x / L.d.x, y = p.y - k * L.d.y, z = p.z - k * L.d.z;
+      if (!PANES.some(pn => y > pn.y0 && y < pn.y1 && z > pn.z0 && z < pn.z1)) continue;
+      const q = proj(p), tw = 0.6 + 0.4 * Math.sin(t * 1.7 + m.tw);
+      ctx.fillStyle = css(mix(L.col, [1, 0, 0], 0.35), clamp(L.I * 1.1) * tw * (1 - 0.6 * s.lamp));
+      ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(0.6, m.size * 0.0085 * q[2]), 0, 6.283); ctx.fill();
+      break;
+    }
+  }
+
+  // paper tooth, and the hour written small
+  ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.16; ctx.fillStyle = grain; ctx.fillRect(0, 0, cw, ch);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.font = `${Math.round(12 * dpr)}px ui-monospace, Menlo, monospace`; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = css([clamp(amb[0] * 0.66 + 0.3), amb[1], amb[2]], 0.75);
+  ctx.fillText(`${s.day}  ${s.clock}`, 18 * dpr, ch - 16 * dpr);
+
+  window.piece = { second: +t.toFixed(2), loop: LOOP, day: s.day, clock: s.clock, daylight: +s.daylight.toFixed(2),
+    lamp: s.lamp > 0.5, door: +s.door.toFixed(2), rain: +s.rain.toFixed(2), cars: s.cars,
+    lights: s.lights.map(L => L.kind + ':' + L.I.toFixed(2)).join(' ') };
+}
+
+// --------------------------------------------------------------------- time
+const q = new URLSearchParams(location.search);
+const hold = q.has('u') ? parseFloat(q.get('u')) : (q.has('still') ? parseFloat(q.get('s') || '0') : null);
+const start = parseFloat(q.get('s') || '0') || 0, t0 = performance.now();
+function frame() {
+  const t = hold !== null ? hold : start + (performance.now() - t0) / 1000;
+  draw(((t % LOOP) + LOOP) % LOOP);
+  if (hold === null) requestAnimationFrame(frame);
+}
+addEventListener('resize', () => { fit(); if (hold !== null) frame(); });
+fit(); frame();
+</script>
+</body>
+</html>

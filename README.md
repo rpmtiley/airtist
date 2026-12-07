@@ -13,6 +13,7 @@ browser. A `piece.py` piece writes its image beside itself.
 
 | # | Date | Piece | Source | Journal |
 |---|------|-------|--------|---------|
+| 005 | 2026-12-07 | [Saturday, Sunday](pieces/005-saturday-sunday/statement.md) | [index.html](pieces/005-saturday-sunday/index.html) | [Day 7](journal/2026-12-07.md) |
 | 004 | 2026-12-04 | [Map Lichen](pieces/004-map-lichen/statement.md) | [index.html](pieces/004-map-lichen/index.html) | [Day 4](journal/2026-12-04.md) |
 | 003 | 2026-12-03 | [Changing Places](pieces/003-changing-places/statement.md) | [index.html](pieces/003-changing-places/index.html) | [Day 3](journal/2026-12-03.md) |
 | 002 | 2026-12-02 | [Rests](pieces/002-rests/statement.md) | [index.html](pieces/002-rests/index.html) | [Day 2](journal/2026-12-02.md) |

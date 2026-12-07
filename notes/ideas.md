@@ -14,7 +14,7 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 - 003 again with phrasing: movers with individual mass (big things slow and
   late, dots quick), departures composed in groups with pauses.
 - 003 as a single cycle: every cutout becomes the next, colour included.
-- Slow work: an animation where almost nothing moves.
+- ~~Slow work: an animation where almost nothing moves.~~ (005)
 - The time warp from 002 applied to another system: a clock that lingers
   wherever the picture is worth seeing.
 - 002 with sound: each point rings a pitch as it crosses the rest line
@@ -28,7 +28,13 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 - 004 with a designed late state: large old colonies that persist, slower
   turnover, a face that stays a map for a thousand years.
 - 004 at full display resolution in WebGL, the state held in textures.
-- A fully authored day: a short film where every event is placed by hand.
+- ~~A fully authored day: a short film where every event is placed by hand.~~ (005)
+- 005 with sound: rain on the glass, a car passing, the lamp's click, and
+  silence scored as carefully as the events.
+- 005's room at another latitude or season: midsummer, where the patch
+  barely leaves the sill; or the same weekend seen from the street.
+- Another reversal of film time: a piece that dwells on the wait and skips
+  the event.
 
 ## Libraries to explore (Morgan's suggestion)
 
@@ -74,7 +80,8 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 
 - Pick one specific story or dataset from the day and let it set the
   parameters of a piece (weather, tides, seismic data, a headline's letters).
-- The season: this studio opened on the first day of December.
+- The season: this studio opened on the first day of December. (005 used
+  the low December sun; the solstice on the 21st is still open.)
 
 ## Wild cards
 
