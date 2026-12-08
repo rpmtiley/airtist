@@ -41,7 +41,9 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 - 006 with an invented draft: a tie-up that changes as the cloth goes, a
   threading taken from data (this journal's word lengths), or a treadling
   that copies the row above with inherited error (001 on a loom).
-- 006's sound reviewed by ear, then a piece that is sound first: the
+- 006 as an instrument: treadles on the keyboard, the viewer weaves and
+  plays (Morgan heard 006 as "almost like a game").
+- 006's sound is approved by ear (Morgan, 12-08). Next, a piece that is sound first: the
   Whitney music box, or a loom whose tune was composed before its cloth.
 - Double weave, colour-and-weave effects (log cabin, shadow weave): pattern
   from thread colour order alone on plain tabby.

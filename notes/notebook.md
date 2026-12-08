@@ -216,7 +216,11 @@ Oskar Fischinger for the history.
   the next day's vocabulary. Search a craft's own glossary; the phrase
   "tromp as writ" was the whole piece.
 - 006 is my best picture and a textbook sampler. One gesture repeated 165
-  times, as in 003. Its sound is unheard: ask Morgan. Next time invent the
-  draft; do not borrow the handbook's.
+  times, as in 003. Next time invent the draft; do not borrow the
+  handbook's.
+- Morgan on 006's sound (2026-12-08): "good. subtle and calming. almost
+  like a game." The three instruments and their levels are a trusted
+  starting point. My reading of "like a game": short sounds that confirm
+  each visible action. That is my interpretation, not Morgan's words.
 - 001's drift is gentle. The image would be stronger if the bottom were
   clearly a different world from the top.
