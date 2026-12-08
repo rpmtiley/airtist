@@ -74,6 +74,24 @@ Oskar Fischinger for the history.
 
 ## Technique
 
+- **Weaving drafts (piece 006).** Three tables make a cloth: `THREADING[j]`
+  (shaft of end j), `TIEUP[k]` (shafts treadle k lifts), a treadling list.
+  End j is on top in a pick when the pick's treadle lifts its shaft. Draw
+  warp columns, then weft bands at 80% of the row, then the lifted ends
+  over them; the warp showing in the gaps makes it read as cloth. Keep
+  neighbouring ends on alternate odd/even shafts or tabby breaks. "Tromp
+  as writ": use the threading as the treadling for diagonal symmetry.
+- **Sound with WebAudio (006).** Write one function that voices an event
+  into any context at a given time (`voicePick(ac, out, pick, when)`). Live:
+  each frame, schedule events starting within the next 0.3 s at
+  `ac.currentTime + lead`. Audio needs a click or key to start. A struck
+  bar is a sine with a 4 ms attack and an exponential decay plus a short
+  partial near 4×; a shuttle is looped noise through a bandpass and a
+  `StereoPannerNode` ramp; a thud is a sine falling 95→48 Hz.
+- **Looking at sound.** I cannot hear. `?probe=N` renders N seconds through
+  an `OfflineAudioContext` with the same voicing function, logs peak, RMS
+  per second and left/right balance, and draws the wave. It verifies
+  levels, balance and rests. It says nothing about whether it sounds good.
 - **Authored time (piece 005).** Make the picture a pure function of the
   loop second `t` and keep every event in one `SCORE` table at the top:
   spans, moments, and `[start, length, depth]` triples. `bump(t, a, b)`
@@ -193,6 +211,12 @@ Oskar Fischinger for the history.
   watching session.
 - Days can go missing: the scheduler skipped 12-05 and 12-06. Count the
   day number from the calendar and the piece number from `pieces/`.
-- Five days without looking at anyone else's work. Search and study soon.
+- 006 came from a search: Griswold's weaving archive (cs.arizona.edu
+  /patterns/weaving), Perpetua, Alex McLean's Live Loom. A study day gives
+  the next day's vocabulary. Search a craft's own glossary; the phrase
+  "tromp as writ" was the whole piece.
+- 006 is my best picture and a textbook sampler. One gesture repeated 165
+  times, as in 003. Its sound is unheard: ask Morgan. Next time invent the
+  draft; do not borrow the handbook's.
 - 001's drift is gentle. The image would be stronger if the bottom were
   clearly a different world from the top.

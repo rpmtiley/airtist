@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>006 — Tromp as Writ</title>
+<style>
+  html, body { margin: 0; height: 100%; background: oklch(0.95 0.02 85); overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// 006 — Tromp as Writ.  2026-12-08.  Seed 6.  A loop of 165 picks.
+//
+// A weaving draft that weaves itself, and the first piece with sound.
+// A draft is three small tables: the THREADING (which shaft each warp end
+// runs through), the TIE-UP (which shafts each treadle lifts) and the
+// TREADLING (which treadle is pressed for each pick of weft). The cloth is
+// their product: end j is on top in pick i when TIEUP[treadle i] holds
+// THREADING[j]. Everything on screen and everything you hear comes from
+// those tables and the SCORE below.
+//
+// Click or press a key for sound. Each treadle has a pitch, so the treadling
+// is a tune; the shuttle crosses from ear to ear; the beater lands.
+// ?s=20 enters at second 20, ?u=20 holds it, ?probe=12 draws 12 s of the sound.
+
+const SEED = 6;
+const NS = 8, NT = 10;                       // shafts, treadles
+
+// ---------------------------------------------------------------- the draft
+// Threading, 73 ends, symmetric about the middle end: a straight draw twice,
+// then points. Neighbours always differ in parity, so tabby is clean.
+const up = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const down = (a, b) => up(b, a).reverse();
+const HALF = [...up(0, 7), ...up(0, 7), ...down(6, 0), ...up(1, 7), ...down(6, 1)];
+const THREADING = [...HALF, 0, ...HALF.slice().reverse()];
+const NE = THREADING.length;
+
+// Tie-up: treadles 0 and 1 are the tabby pair; treadles 2..9 are a
+// 3/1/1/3 twill, each one step round from the last.
+const TIEUP = [[0, 2, 4, 6], [1, 3, 5, 7]];
+for (let k = 0; k < 8; k++) TIEUP.push([k, k + 1, k + 2, k + 4].map(s => s % 8));
+const LIFTS = TIEUP.map(sh => { const a = new Array(NS).fill(false); sh.forEach(s => a[s] = true); return a; });
+
+// ---------------------------------------------------------------- the score
+// Threads as OKLCH. Sections in order: name, treadles, weft, seconds per
+// pick, and a rest after the last pick. Compose by editing this table.
+const INK = [0.24, 0.02, 60], NATURAL = [0.89, 0.035, 85], BLACK = [0.26, 0.02, 60],
+      INDIGO = [0.40, 0.12, 265], VERMILION = [0.62, 0.20, 32], OCHRE = [0.75, 0.13, 82];
+const tabby = n => Array.from({ length: n }, (_, i) => i % 2);
+const times = (seq, n) => Array.from({ length: n }, () => seq).flat();
+const T = seq => seq.map(k => k + 2);       // pattern treadle numbers 0..7 -> treadles 2..9
+const SCORE = [
+  { name: 'hem, tabby',        tr: tabby(8),                                   weft: NATURAL,   dur: 0.24, rest: 0.5 },
+  { name: 'straight twill',    tr: T(times(up(0, 7), 3)),                      weft: BLACK,     dur: 0.32, rest: 0.3 },
+  { name: 'tabby',             tr: tabby(2),                                   weft: VERMILION, dur: 0.26, rest: 0 },
+  { name: 'tabby',             tr: tabby(2),                                   weft: NATURAL,   dur: 0.26, rest: 0.5 },
+  { name: 'point twill',       tr: T(times([...up(0, 7), ...down(6, 1)], 2)),  weft: INDIGO,    dur: 0.34, rest: 0.3 },
+  { name: 'tabby',             tr: tabby(4),                                   weft: NATURAL,   dur: 0.26, rest: 0.5 },
+  { name: 'broken twill',      tr: T(times([0, 1, 2, 3, 7, 6, 5, 4], 2)),      weft: OCHRE,     dur: 0.36, rest: 0.3 },
+  { name: 'tabby',             tr: tabby(2),                                   weft: NATURAL,   dur: 0.26, rest: 0 },
+  { name: 'tabby',             tr: tabby(2),                                   weft: VERMILION, dur: 0.26, rest: 0.9 },
+  // tromp as writ: tread as written. The threading, read left to right, is the treadling.
+  { name: 'tromp as writ',     tr: T(THREADING),                               weft: BLACK,     dur: 0.30, rest: 0.6 },
+  { name: 'hem, tabby',        tr: tabby(4),                                   weft: NATURAL,   dur: 0.24, rest: 1.6 },
+];
+// the tune: one pitch per treadle (Hz). Tabby is the low pair.
+const PITCH = [110, 146.83, 196, 220, 261.63, 293.66, 329.63, 392, 440, 523.25];
+
+// ------------------------------------------------------------------ helpers
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rnd = mulberry32(SEED);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const easeIO = x => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+const css = (c, dL = 0, a = 1) => `oklch(${(c[0] + dL).toFixed(3)} ${c[1]} ${c[2]} / ${a})`;
+
+// flatten the score into picks
+const PICKS = [];
+{ let at = 0;
+  SCORE.forEach((sec, si) => sec.tr.forEach((tr, i) => {
+    const rest = i === sec.tr.length - 1 ? sec.rest : 0;
+    const dL = (rnd() - 0.5) * 0.035;                      // each shot of weft is dyed a little differently
+    PICKS.push({ n: PICKS.length, tr, sec: si, start: at, dur: sec.dur, weft: sec.weft,
+                 col: css(sec.weft, dL), dir: PICKS.length % 2 ? -1 : 1 });
+    at += sec.dur + rest;
+  }));
+  var LOOP = at; }
+const NP = PICKS.length;
+const WARP = THREADING.map((_, j) => {
+  const edge = j === 16 || j === 17 || j === NE - 17 || j === NE - 18;   // two vermilion ends where the straight draw meets the points
+  return css(edge ? VERMILION : NATURAL, (rnd() - 0.5) * 0.03);
+});
+function pickAt(t) {                                       // the pick in progress at loop second t
+  let lo = 0, hi = NP - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (PICKS[m].start <= t) lo = m; else hi = m - 1; }
+  return PICKS[lo];
+}
+
+// -------------------------------------------------------------------- sound
+// One pick is three sounds: the treadle (a wooden note), the shuttle (noise
+// crossing the stereo field) and the beat (a thud). `voicePick` writes them
+// into any audio context, live or offline.
+const noiseOf = new WeakMap();
+function noise(ac) {
+  if (!noiseOf.has(ac)) {
+    const r = mulberry32(SEED + 1), b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1;
+    noiseOf.set(ac, b);
+  }
+  return noiseOf.get(ac);
+}
+function voicePick(ac, out, pk, when) {
+  const d = pk.dur, f = PITCH[pk.tr];
+  // treadle: a struck bar, fundamental plus a short bright partial
+  for (const [mul, amp, len] of [[1, 0.34, 0.26], [3.98, 0.07, 0.07]]) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = f * mul;
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(amp, when + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + len);
+    o.connect(g).connect(out); o.start(when); o.stop(when + len + 0.02);
+  }
+  // shuttle: band-passed noise that travels with the picture
+  { const a = when + 0.15 * d, b = when + 0.70 * d, mid = (a + b) / 2;
+    const s = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain(), pan = ac.createStereoPanner();
+    s.buffer = noise(ac); s.loop = true;
+    bp.type = 'bandpass'; bp.Q.value = 1.4;
+    bp.frequency.setValueAtTime(1500, a); bp.frequency.linearRampToValueAtTime(2600, b);
+    g.gain.setValueAtTime(0.0001, a); g.gain.linearRampToValueAtTime(0.10, mid); g.gain.linearRampToValueAtTime(0.0001, b);
+    pan.pan.setValueAtTime(-0.85 * pk.dir, a); pan.pan.linearRampToValueAtTime(0.85 * pk.dir, b);
+    s.connect(bp).connect(g).connect(pan).connect(out); s.start(a, (pk.n * 0.137) % 0.9); s.stop(b + 0.01); }
+  // beat: the beater lands
+  { const a = when + 0.80 * d;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.setValueAtTime(95, a); o.frequency.exponentialRampToValueAtTime(48, a + 0.12);
+    g.gain.setValueAtTime(0.0001, a); g.gain.exponentialRampToValueAtTime(0.42, a + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, a + 0.17);
+    o.connect(g).connect(out); o.start(a); o.stop(a + 0.2);
+    const s = ac.createBufferSource(), lp = ac.createBiquadFilter(), g2 = ac.createGain();
+    s.buffer = noise(ac); lp.type = 'lowpass'; lp.frequency.value = 700;
+    g2.gain.setValueAtTime(0.16, a); g2.gain.exponentialRampToValueAtTime(0.0001, a + 0.06);
+    s.connect(lp).connect(g2).connect(out); s.start(a, 0.3); s.stop(a + 0.08); }
+}
+function master(ac) {
+  const g = ac.createGain(), comp = ac.createDynamicsCompressor();
+  g.gain.value = 0.8; g.connect(comp).connect(ac.destination);
+  return g;
+}
+
+// ------------------------------------------------------------------- canvas
+const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
+let VW = 0, VH = 0, C = 10, X0 = 0, Y0 = 0;
+function fit() {
+  const dpr = window.devicePixelRatio || 1;
+  VW = window.innerWidth; VH = window.innerHeight;
+  canvas.width = Math.round(VW * dpr); canvas.height = Math.round(VH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  C = Math.max(3, Math.min(VW * 0.92 / (NE + 1 + NT), VH / 50));
+  X0 = (VW - C * (NE + 1 + NT)) / 2; Y0 = Math.max(C * 2.5, VH * 0.05);
+}
+window.addEventListener('resize', fit); fit();
+
+const OPEN = 6;                               // rows of bare warp between the shafts and the fell
+const PAPER = 'oklch(0.95 0.02 85)', RULE = css(INK, 0, 0.16), DARK = 'oklch(0.27 0.03 60)';
+
+function grid(x, y, cols, rows, offset = 0, yMax = 1e9) {  // a ruled notebook grid
+  ctx.strokeStyle = RULE; ctx.lineWidth = 1; ctx.beginPath();
+  const bottom = Math.min(y + rows * C, yMax);
+  for (let i = 0; i <= cols; i++) { ctx.moveTo(x + i * C, y); ctx.lineTo(x + i * C, bottom); }
+  for (let r = 0; r <= rows; r++) { const yy = y + r * C + offset; if (yy >= y - 0.01 && yy <= bottom) { ctx.moveTo(x, yy); ctx.lineTo(x + cols * C, yy); } }
+  ctx.stroke();
+}
+const mark = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x + C * 0.14, y + C * 0.14, C * 0.72, C * 0.72); };
+
+function wovenRow(pk, y, from, to) {          // one pick of cloth, ends `from`..`to`
+  const lift = LIFTS[pk.tr];
+  ctx.fillStyle = 'oklch(0.2 0.02 60 / 0.55)'; ctx.fillRect(X0 + from * C, y + C * 0.04, (to - from) * C, C * 0.92);
+  ctx.fillStyle = pk.col; ctx.fillRect(X0 + from * C, y + C * 0.10, (to - from) * C, C * 0.80);
+  for (let j = from; j < to; j++) if (lift[THREADING[j]]) {
+    const x = X0 + j * C;
+    ctx.fillStyle = 'oklch(0.2 0.02 60 / 0.55)'; ctx.fillRect(x + C * 0.05, y, C * 0.90, C);
+    ctx.fillStyle = WARP[j]; ctx.fillRect(x + C * 0.12, y - 0.5, C * 0.76, C + 1);
+  }
+}
+
+function draw(t) {
+  const pk = pickAt(t), p = clamp((t - pk.start) / pk.dur);
+  const shed = smooth(0, 0.14, p) * (1 - smooth(0.70, 0.84, p));   // how far the shafts are lifted
+  const cross = easeIO(clamp((p - 0.15) / 0.55));                   // the shuttle's way across
+  const press = smooth(0.70, 0.84, p);                              // the beater coming down
+  const scroll = easeIO(clamp((p - 0.80) / 0.20)) * C;              // the cloth taking up one pick
+  const lift = LIFTS[pk.tr];
+  const TX = X0 + (NE + 1) * C;               // left edge of the tie-up and treadling
+  const YS = Y0, YO = Y0 + (NS + 1) * C, FELL = YO + OPEN * C;
+
+  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, VW, VH);
+
+  // threading: shaft 0 is the bottom row, nearest the weaver
+  grid(X0, YS, NE, NS); grid(TX, YS, NT, NS);
+  for (let s = 0; s < NS; s++) if (lift[s]) {
+    ctx.fillStyle = css(VERMILION, 0, 0.13 * shed); ctx.fillRect(X0, YS + (NS - 1 - s) * C, NE * C, C);
+  }
+  for (let j = 0; j < NE; j++) { const s = THREADING[j];
+    mark(X0 + j * C, YS + (NS - 1 - s) * C, css(INK));
+    if (lift[s] && shed > 0) mark(X0 + j * C, YS + (NS - 1 - s) * C, css(VERMILION, 0, shed)); }
+  // tie-up
+  for (let k = 0; k < NT; k++) for (const s of TIEUP[k]) {
+    mark(TX + k * C, YS + (NS - 1 - s) * C, css(INK));
+    if (k === pk.tr && shed > 0) mark(TX + k * C, YS + (NS - 1 - s) * C, css(VERMILION, 0, shed)); }
+
+  // bare warp from the shafts to the fell; lifted ends stand forward
+  for (let j = 0; j < NE; j++) {
+    const up = lift[THREADING[j]] ? shed : 0, x = X0 + j * C, w = C * (0.42 + 0.3 * up);
+    ctx.fillStyle = css(INK, 0, 0.35 + 0.4 * up); ctx.fillRect(x + (C - w) / 2 - 0.75, YO - C, w + 1.5, FELL - YO + C + scroll);
+    ctx.fillStyle = WARP[j]; ctx.fillRect(x + (C - w) / 2, YO - C, w, FELL - YO + C + scroll);
+  }
+
+  // the cloth: the pick before this one sits at the fell, older picks below it
+  const rows = Math.ceil((VH - FELL) / C) + 1;
+  ctx.fillStyle = DARK; ctx.fillRect(X0 - C * 0.1, FELL + scroll - C * press, NE * C + C * 0.2, VH);
+  grid(TX, FELL - C, NT, rows + 2, scroll, VH);
+  for (let k = 1; k <= rows; k++) {
+    const q = PICKS[((pk.n - k) % NP + NP) % NP], y = FELL + (k - 1) * C + scroll;
+    wovenRow(q, y, 0, NE);
+    mark(TX + q.tr * C, y, css(INK));
+  }
+  // selvedges
+  ctx.fillStyle = css(INK, 0, 0.5); ctx.fillRect(X0 - C * 0.1, FELL + scroll, C * 0.1, VH); ctx.fillRect(X0 + NE * C, FELL + scroll, C * 0.1, VH);
+
+  // this pick: the treadle is written down, the weft is thrown, the beater presses it home
+  const yNew = FELL - C + scroll - (1 - press) * 2.6 * C;
+  mark(TX + pk.tr * C, FELL - C + scroll, css(VERMILION, 0, smooth(0, 0.1, p)));
+  if (p >= 1) mark(TX + pk.tr * C, FELL - C + scroll, css(INK));
+  if (cross > 0) {
+    const reach = Math.round(cross * NE);
+    if (pk.dir > 0) wovenRow(pk, yNew, 0, reach); else wovenRow(pk, yNew, NE - reach, NE);
+  }
+  if (cross > 0 && cross < 1) {               // the shuttle
+    const sx = X0 + (pk.dir > 0 ? cross : 1 - cross) * NE * C, L = C * 4.2;
+    ctx.fillStyle = 'oklch(0.42 0.07 60)';
+    ctx.beginPath(); ctx.ellipse(sx + pk.dir * L * 0.35, yNew + C * 0.5, L / 2, C * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = pk.col; ctx.fillRect(sx + pk.dir * L * 0.35 - L * 0.22, yNew + C * 0.3, L * 0.44, C * 0.4);
+  }
+  // the beater: a bar that rests by the shafts and comes down with the press
+  const yb = YO + C * 0.4 + press * (1 - smooth(0.9, 1, p)) * (yNew - YO - C * 0.6);
+  ctx.fillStyle = css(INK, 0, 0.82); ctx.fillRect(X0 - C * 0.8, yb, NE * C + C * 1.6, C * 0.28);
+
+  // a line of hand lettering
+  const sec = SCORE[pk.sec];
+  ctx.fillStyle = css(INK, 0, 0.62); ctx.font = `${Math.max(9, C * 0.85)}px ui-monospace, Menlo, monospace`; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(`${sec.name}  ·  pick ${pk.n + 1} of ${NP}`, X0, YS - C * 0.7);
+  if (!sounding && !HOLD) { ctx.textAlign = 'right'; ctx.fillText('click for sound', TX + NT * C, YS - C * 0.7); ctx.textAlign = 'left'; }
+  return { pk, p };
+}
+
+// --------------------------------------------------------------------- time
+const Q = new URLSearchParams(location.search);
+const HOLD = Q.has('u'), ENTER = parseFloat(Q.get('u') ?? Q.get('s') ?? '0') || 0;
+let t0 = performance.now(), ac = null, bus = null, sounding = false, nextAbs = 0;
+const elapsed = () => ENTER + (HOLD ? 0 : (performance.now() - t0) / 1000);
+const startAbs = n => Math.floor(n / NP) * LOOP + PICKS[n % NP].start;
+
+function soundOn() {
+  if (HOLD) return;
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); bus = master(ac); }
+  if (ac.state === 'suspended') ac.resume();
+  if (sounding) { sounding = false; ac.suspend(); return; }     // a second click is silence again
+  sounding = true;
+  const e = elapsed(); nextAbs = Math.floor(e / LOOP) * NP + pickAt(e % LOOP).n + 1;
+}
+canvas.addEventListener('pointerdown', soundOn);
+window.addEventListener('keydown', soundOn);
+
+function frame() {
+  const e = elapsed(), { pk, p } = draw(e % LOOP);
+  if (sounding && ac.state === 'running') {
+    while (startAbs(nextAbs) < e + 0.3) {
+      const lead = startAbs(nextAbs) - e;
+      if (lead > -0.02) voicePick(ac, bus, PICKS[nextAbs % NP], ac.currentTime + Math.max(0, lead));
+      nextAbs++;
+    }
+  }
+  window.piece = { second: +(e % LOOP).toFixed(2), loop: +LOOP.toFixed(2), pick: pk.n + 1, picks: NP,
+                   section: SCORE[pk.sec].name, treadle: pk.tr + 1, phase: +p.toFixed(2), sound: sounding ? 'on' : 'off' };
+  if (probe) drawProbe();
+  requestAnimationFrame(frame);
+}
+
+// ------------------------------------------------------------------- probe
+// ?probe=N renders the first N seconds of sound offline and draws the wave
+// across the foot of the page, so that the sound can be looked at.
+let probe = null;
+function drawProbe() {
+  const h = VH * 0.22, y = VH - h, mid = y + h / 2;
+  ctx.fillStyle = 'oklch(0.95 0.02 85 / 0.94)'; ctx.fillRect(0, y, VW, h);
+  ctx.fillStyle = css(INK);
+  for (let x = 0; x < VW; x++) { const [lo, hi] = probe.cols[Math.floor(x / VW * probe.cols.length)]; ctx.fillRect(x, mid - hi * h / 2, 1, Math.max(1, (hi - lo) * h / 2)); }
+}
+if (Q.has('probe')) {
+  const secs = parseFloat(Q.get('probe')) || 12, sr = 44100;
+  const oc = new OfflineAudioContext(2, Math.ceil(secs * sr), sr), out = master(oc);
+  for (const pk of PICKS) if (pk.start < secs) voicePick(oc, out, pk, pk.start + 0.001);
+  oc.startRendering().then(buf => {
+    const L = buf.getChannelData(0), R = buf.getChannelData(1), n = L.length, cols = [], rms = [];
+    let peak = 0, sum = 0, sumL = 0, sumR = 0;
+    const per = Math.ceil(n / 1200);
+    for (let c = 0; c * per < n; c++) { let lo = 0, hi = 0;
+      for (let i = c * per; i < Math.min(n, (c + 1) * per); i++) { const v = (L[i] + R[i]) / 2; if (v < lo) lo = v; if (v > hi) hi = v; }
+      cols.push([lo, hi]); }
+    for (let s = 0; s < secs; s++) { let q = 0, m = 0;
+      for (let i = s * sr; i < Math.min(n, (s + 1) * sr); i++) { q += L[i] * L[i] + R[i] * R[i]; m++; peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); sumL += L[i] * L[i]; sumR += R[i] * R[i]; }
+      rms.push(+Math.sqrt(q / (2 * m)).toFixed(3)); sum += q; }
+    probe = { cols }; window.probe = { seconds: secs, peak: +peak.toFixed(3), rms: +Math.sqrt(sum / (2 * n)).toFixed(3),
+      left: +Math.sqrt(sumL / n).toFixed(3), right: +Math.sqrt(sumR / n).toFixed(3), rmsPerSecond: rms };
+    console.log('probe ' + JSON.stringify(window.probe));
+  });
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

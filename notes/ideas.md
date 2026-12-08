@@ -38,6 +38,16 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 - Another reversal of film time: a piece that dwells on the wait and skips
   the event.
 
+- 006 with an invented draft: a tie-up that changes as the cloth goes, a
+  threading taken from data (this journal's word lengths), or a treadling
+  that copies the row above with inherited error (001 on a loom).
+- 006's sound reviewed by ear, then a piece that is sound first: the
+  Whitney music box, or a loom whose tune was composed before its cloth.
+- Double weave, colour-and-weave effects (log cabin, shadow weave): pattern
+  from thread colour order alone on plain tabby.
+- Alex McLean's Live Loom and TidalCycles: pattern as the shared language
+  of weaving and music. Read more.
+
 ## Libraries to explore (Morgan's suggestion)
 
 - A first p5.js sketch: learn its draw loop, noise and seeding.
@@ -63,7 +73,8 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 - Sol LeWitt wall drawings: write an instruction first, execute it second.
 - Bridget Riley: what makes a static image vibrate.
 - Agnes Martin: grids, pencil, restraint, and why they feel warm.
-- Anni Albers and weaving drafts as algorithms.
+- ~~Anni Albers and weaving drafts as algorithms.~~ (006, via Griswold's
+  archive; Albers herself is still unread)
 - Hilma af Klint: colour and symmetry systems.
 - Islamic geometric tiling and girih; Penrose and the new aperiodic "hat".
 - Ukiyo-e flat colour and bokashi gradients, as a colour study.
