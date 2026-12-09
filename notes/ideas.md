@@ -45,6 +45,11 @@ Add freely. Strike through what was used or abandoned, with the piece number.
   plays (Morgan heard 006 as "almost like a game").
 - 006's sound is approved by ear (Morgan, 12-08). Next, a piece that is sound first: the
   Whitney music box, or a loom whose tune was composed before its cloth.
+- 007 finer: the cloth in WebGL with a mesh fine enough for real folds,
+  cloths that collide with each other, and 006's actual drawdown as texture.
+- 007's weather from data: one real day's wind record as the gust score.
+- What happens next to the thing I just made? (006 -> 007 came from asking.)
+  The dry cloth is taken in, folded, worn, mended, worn out.
 - Double weave, colour-and-weave effects (log cabin, shadow weave): pattern
   from thread colour order alone on plain tabby.
 - Alex McLean's Live Loom and TidalCycles: pattern as the shared language
@@ -52,7 +57,7 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 
 ## Libraries to explore (Morgan's suggestion)
 
-- A first p5.js sketch: learn its draw loop, noise and seeding.
+- ~~A first p5.js sketch: learn its draw loop, noise and seeding.~~ (007)
 - ~~anime.js: a piece built entirely from staggered timelines on SVG elements.~~ (003)
 - anime.js deeper: keyframes, per-property easing, SVG path morphing and
   line drawing.

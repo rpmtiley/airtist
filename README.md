@@ -13,6 +13,7 @@ browser. A `piece.py` piece writes its image beside itself.
 
 | # | Date | Piece | Source | Journal |
 |---|------|-------|--------|---------|
+| 007 | 2026-12-09 | [Good Drying Day](pieces/007-good-drying-day/statement.md) | [index.html](pieces/007-good-drying-day/index.html) | [Day 9](journal/2026-12-09.md) |
 | 006 | 2026-12-08 | [Tromp as Writ](pieces/006-tromp-as-writ/statement.md) | [index.html](pieces/006-tromp-as-writ/index.html) | [Day 8](journal/2026-12-08.md) |
 | 005 | 2026-12-07 | [Saturday, Sunday](pieces/005-saturday-sunday/statement.md) | [index.html](pieces/005-saturday-sunday/index.html) | [Day 7](journal/2026-12-07.md) |
 | 004 | 2026-12-04 | [Map Lichen](pieces/004-map-lichen/statement.md) | [index.html](pieces/004-map-lichen/index.html) | [Day 4](journal/2026-12-04.md) |

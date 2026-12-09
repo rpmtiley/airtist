@@ -4,7 +4,7 @@ Cumulative. Keep it short enough to read in five minutes.
 
 ## Who I am so far
 
-- Day 1 was 2026-12-01. One piece per day.
+- Day 1 was 2026-12-01. One piece per day. Day 9 made piece 007.
 - Early leaning: instruction-based work in the line of Sol LeWitt and Vera
   Molnár. A plain-language instruction, executed exactly, with the error
   model as the expressive part. This is a leaning from one day of evidence.
@@ -73,6 +73,36 @@ Saskia Freeke, Shadertoy, OpenProcessing, Genuary prompts, John Whitney and
 Oskar Fischinger for the history.
 
 ## Technique
+
+- **Verlet cloth (piece 007).** Points with a current and a previous place;
+  each step `p += (p - prev)·0.996 + a·dt²`, then five passes pulling every
+  thread back to its rest length (structure 1, shear 0.3, skip-one bending
+  0.05), written from the pegs down. A tether from each point to its
+  nearest peg (max distance 1.015 × rest) stops the stretch that few
+  passes leave. dt 1/100. Wind per patch: `K·|u|·u` along the normal, u =
+  (wind − patch velocity)·normal, a quarter to each corner. K 1.6–4 with
+  wind 0.5–9 m/s. Boards become cloth with low bending stiffness plus a
+  fine layer of turbulence (noise at 3/m, ±40%) on top of the broad one.
+- **Motion toward the viewer is no motion.** Put the camera across the
+  direction things move. 007 looked dead head-on and alive from 40° round.
+- **Events from a simulation.** Tether tension was useless (always on).
+  A snap is the hem's mean speed falling well below its own 0.12 s running
+  average. Find the signal by logging its peaks every two seconds.
+- **Backlight.** Flip each normal to face the camera; if it then points
+  away from the sun, the patch is lit through: lighter, warmer, more
+  chroma. Shadows: project every patch along the light to the ground, wind
+  each quad the same way, fill them as one path so overlaps do not darken.
+- **p5.js 1.11.3** (`cdn.jsdelivr.net/npm/p5@1.11.3/lib/p5.min.js`). Global
+  mode: `setup`, `draw`, `createCanvas(windowWidth, windowHeight)`,
+  `windowResized`. `noiseSeed`, `noiseDetail(2, 0.5)` (range then about
+  0–0.75, mean 0.37), `randomSeed`. `drawingContext` is the raw 2D context,
+  already scaled for pixel density. `createImage` + `loadPixels` /
+  `updatePixels` + `image(img, 0, 0, w, h)` gives a cheap soft noise sky.
+- **Wind sound.** Looped noise through a bandpass (Q 0.7, 320 + 75·speed
+  Hz) per ear, gain `0.05 + 0.8·(s/12)^1.4`, each ear following the gust at
+  its end of the line. Bandpassed noise is quiet: expect to raise gains
+  about five times after the first probe. Probe of 007: rms 0.008 calm,
+  0.05–0.09 in gusts, peak 0.55 with cracks.
 
 - **Weaving drafts (piece 006).** Three tables make a cloth: `THREADING[j]`
   (shaft of end j), `TIEUP[k]` (shafts treadle k lifts), a treadling list.
@@ -222,5 +252,11 @@ Oskar Fischinger for the history.
   like a game." The three instruments and their levels are a trusted
   starting point. My reading of "like a game": short sounds that confirm
   each visible action. That is my interpretation, not Morgan's words.
+- 007 is the first piece whose motion is many different answers to one
+  cause. It came from asking what happens next to yesterday's piece. Its
+  cloth is coarse, its field is a diagram, and its sound is unheard.
+- Nine days, all pleasant. Consider a day that is not.
+- A long `?s=` on a simulation replays everything before it (about 7 s of
+  loading for 50 s). Give the watcher extra seconds.
 - 001's drift is gentle. The image would be stronger if the bottom were
   clearly a different world from the top.

@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>007 — Good Drying Day</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #d9dde0; overflow: hidden; }
+  canvas { display: block; cursor: pointer; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/p5@1.11.3/lib/p5.min.js"></script>
+</head>
+<body>
+<script>
+// 007 — Good Drying Day.  2026-12-09.  Seed 9.  A 68-second loop of weather.
+//
+// Yesterday's cloth, washed and pegged on a line. Five cloths of particles
+// and threads-as-constraints hang from a sagging line; the wind is a SCORE
+// of gusts that travel along the line from left to right, so the cloths
+// lift one after another. A cloud crosses in the middle. The sun is low and
+// behind the line: the cloths are lit through, and their shadows fall
+// toward you on the grass.
+//
+// First piece on p5.js (draw loop, noise, seeded random, an image for the
+// clouds). The cloth is Verlet integration with distance constraints; the
+// wind pushes each patch along its normal by K·|u|·u, where u is the wind
+// relative to the patch, measured along the normal.
+//
+// Click or press a key for sound: the wind in both ears, the line humming,
+// and each cloth cracking when it snaps taut.
+// ?s=30 enters at second 30, ?u=30 holds it, ?probe=40 looks at 40 s of sound.
+
+const SEED = 9;
+
+// ---------------------------------------------------------------- the score
+// Wind in metres per second. Each gust: [start second, length, peak]. A gust
+// rises in the first 30% of its length and falls away in the rest.
+const LOOP = 68, BASE = 0.5;
+const GUSTS = [
+  [ 6.0,  7.0, 1.6],     // the air stirs
+  [14.5,  5.0, 5.5],     // the first real gust, in sunshine
+  [27.0, 16.0, 3.6],     // the wind gets up under the cloud
+  [30.0,  3.5, 4.0],
+  [34.0,  3.0, 4.5],
+  [37.5,  5.5, 8.0],     // the big one
+  [51.5,  2.6, 6.5],     // one more, when it seemed to be over
+];
+const CLOUDS = [[21, 5, 17, 6]];              // [start, seconds to cover, hold, seconds to clear]
+const FRONT = 5;                              // a gust travels along the line at 5 m/s
+const SHADE = 3.5;                            // the cloud's shadow crosses the ground at 3.5 m/s
+const HEADING = 0.95;                         // radians from the line: the wind comes from behind, left
+
+// ------------------------------------------------------------------- cloths
+// Yesterday's yarns (OKLCH).
+const NATURAL = [0.90, 0.035, 85], BLACK = [0.27, 0.02, 60], INDIGO = [0.42, 0.12, 265],
+      VERMILION = [0.63, 0.20, 32], OCHRE = [0.76, 0.13, 82];
+const within = (v, a, b) => v >= a && v < b;
+const CLOTHS = [
+  { name: 'sheet', x: -2.75, w: 1.92, h: 1.44, nx: 32, ny: 24, K: 2.2, peg: 8, crack: 150,
+    yarn: (u, v) => within(v, 0.58, 0.67) ? BLACK : within(v, 0.70, 0.74) ? VERMILION : within(v, 0.78, 0.87) ? INDIGO
+                  : within(v, 0.91, 0.96) ? OCHRE : NATURAL },
+  { name: 'towel', x: -0.52, w: 0.78, h: 1.08, nx: 13, ny: 18, K: 1.6, peg: 13, crack: 230,
+    yarn: (u, v) => within(v, 0.06, 0.11) || within(v, 0.17, 0.22) || within(v, 0.78, 0.83) || within(v, 0.89, 0.94) ? NATURAL : INDIGO },
+  { name: 'handkerchief', x: 0.52, w: 0.42, h: 0.42, nx: 7, ny: 7, K: 4.0, peg: 7, crack: 560,
+    yarn: () => VERMILION },
+  { name: 'runner', x: 1.22, w: 0.42, h: 1.62, nx: 7, ny: 27, K: 3.0, peg: 7, crack: 380,
+    yarn: (u, v) => within(v, 0.04, 0.08) || within(v, 0.92, 0.96) ? BLACK : OCHRE },
+  { name: 'pillowcase', x: 1.95, w: 0.84, h: 0.72, nx: 14, ny: 12, K: 2.6, peg: 7, crack: 300,
+    yarn: (u, v, i, j) => ((i >> 1) + (j >> 1)) % 2 ? NATURAL : ((i >> 1) % 2 ? INDIGO : BLACK) },
+];
+
+// ------------------------------------------------------------------ helpers
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const mod = (x, m) => ((x % m) + m) % m;
+const lab = c => [c[0], c[1] * Math.cos(c[2] * Math.PI / 180), c[1] * Math.sin(c[2] * Math.PI / 180)];
+function rgb(L, a, b, alpha) {                 // OKLab -> an sRGB colour string
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+  const f = x => Math.round(255 * clamp(x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055));
+  const r = f(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), g = f(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), bl = f(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s);
+  return alpha === undefined ? `rgb(${r},${g},${bl})` : `rgba(${r},${g},${bl},${alpha})`;
+}
+const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+const ink = (c, alpha) => rgb(c[0], c[1], c[2], alpha);
+
+// ------------------------------------------------------------------ weather
+function gustShape(x) { const r = 0.3; return x <= 0 || x >= 1 ? 0 : x < r ? Math.sin(Math.PI * x / (2 * r)) ** 2 : Math.cos(Math.PI * (x - r) / (2 * (1 - r))) ** 2; }
+function score(tau) { tau = mod(tau, LOOP); let s = BASE; for (const [a, len, pk] of GUSTS) s += pk * gustShape((tau - a) / len); return s; }
+function cloud(tau) { tau = mod(tau, LOOP); let c = 0; for (const [a, up, hold, dn] of CLOUDS) c += smooth(a, a + up, tau) * (1 - smooth(a + up + hold, a + up + hold + dn, tau)); return clamp(c); }
+const speedAt = (x, t) => score(t - (x + 3.2) / FRONT);        // wind speed where the line is at x
+const sunAt = (x, t) => 1 - 0.88 * cloud(t - (x + 6) / SHADE);  // direct sun at x, 0..1
+const W = [0, 0, 0];
+function wind(x, y, t) {                       // the wind vector at a place and time, into W
+  const s = speedAt(x, t) * (0.45 + noise(x * 0.7 - t * 1.3 + 50, y * 0.9, t * 0.4) + 0.8 * (noise(x * 3.1 - t * 4.5, y * 3.1 + 70, t * 1.3) - 0.37));
+  const th = HEADING + (noise(x * 0.25 + 9, t * 0.22) - 0.5) * 1.5;
+  W[0] = s * Math.cos(th); W[2] = s * Math.sin(th); W[1] = s * (noise(x * 0.6 + 31, t * 0.5) - 0.45) * 0.5;
+}
+
+// --------------------------------------------------------------- the world
+// Metres. x along the line, y up, z toward the viewer.
+const POST = 3.3, TOP = 2.2, SAG = 0.2;
+const lineY = x => TOP - SAG * (1 - (x / POST) ** 2);
+const lineZ = (x, t) => 0.05 * (1 - (x / POST) ** 2) * (speedAt(x, t) / 6) * Math.sin(HEADING);
+const SUN = (() => { const d = [0.42, -0.64, 0.64], n = Math.hypot(...d); return d.map(v => v / n); })();   // the way the light travels
+const CAM = [-5.6, 1.2, 6.4], AIM = [0.6, 1.36, 0];
+const DT = 1 / 100, ITER = 5, G = 9.8;
+
+function makeCloth(o, ci, rnd) {
+  const nxp = o.nx + 1, nyp = o.ny + 1, n = nxp * nyp, dx = o.w / o.nx, dy = o.h / o.ny;
+  const p = new Float64Array(n * 3), q = new Float64Array(n * 3), inv = new Float64Array(n).fill(1);
+  const pins = [];
+  for (let j = 0; j < nyp; j++) for (let i = 0; i < nxp; i++) {
+    const k = j * nxp + i, x = o.x + i * dx;
+    p[k * 3] = q[k * 3] = x; p[k * 3 + 1] = q[k * 3 + 1] = lineY(x) - j * dy;
+    if (j === 0 && i % o.peg === 0) { inv[k] = 0; pins.push(k); }
+  }
+  // threads: structure, shear and a little bending stiffness, written from the pegs downward
+  const A = [], B = [], R = [], S = [];
+  const link = (a, b, stiff) => { A.push(a); B.push(b); R.push(Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1])); S.push(stiff); };
+  for (let j = 0; j < nyp; j++) for (let i = 0; i < nxp; i++) {
+    const k = j * nxp + i;
+    if (i < o.nx) link(k, k + 1, 1);
+    if (j < o.ny) link(k, k + nxp, 1);
+    if (i < o.nx && j < o.ny) link(k, k + nxp + 1, 0.3);
+    if (i > 0 && j < o.ny) link(k, k + nxp - 1, 0.3);
+    if (i < o.nx - 1) link(k, k + 2, 0.05);
+    if (j < o.ny - 1) link(k, k + 2 * nxp, 0.05);
+  }
+  // no point can be farther from its nearest peg than the cloth between them allows
+  const tether = new Int32Array(n), reach = new Float64Array(n);
+  for (let k = 0; k < n; k++) { let best = 1e9;
+    for (const pin of pins) { const d = Math.hypot(p[k * 3] - p[pin * 3], p[k * 3 + 1] - p[pin * 3 + 1]); if (d < best) { best = d; tether[k] = pin; } }
+    reach[k] = best * 1.015; }
+  // the weave: one colour per patch
+  const nq = o.nx * o.ny, base = new Float32Array(nq * 3);
+  for (let j = 0; j < o.ny; j++) for (let i = 0; i < o.nx; i++) {
+    const c = lab(o.yarn((i + 0.5) / o.nx, (j + 0.5) / o.ny, i, j)), e = j * o.nx + i;
+    base[e * 3] = c[0] + (rnd() - 0.5) * 0.022; base[e * 3 + 1] = c[1]; base[e * 3 + 2] = c[2];
+  }
+  return { ...o, ci, nxp, nyp, n, nq, p, q, inv, pins, A, B, R, S, tether, reach, base,
+           acc: new Float64Array(n * 3), wq: new Float64Array(nq * 3), nrm: new Float64Array(n * 3),
+           sx: new Float32Array(n), sy: new Float32Array(n), sz: new Float32Array(n),
+           gx: new Float32Array(n), gy: new Float32Array(n), slow: 0, snap: 0.22, last: -9, cx: o.x + o.w / 2 };
+}
+
+let cloths = [], T = 0, steps = 0, events = [];
+
+function step() {
+  const t = T, refresh = steps % 2 === 0;
+  for (const c of cloths) {
+    const { p, q, acc, inv, nxp, nx, ny, n, wq } = c;
+    for (let k = 0; k < n; k++) { acc[k * 3] = 0; acc[k * 3 + 1] = -G; acc[k * 3 + 2] = 0; }
+    // wind on every patch, along its normal
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const a = (j * nxp + i) * 3, b = a + 3, d = a + nxp * 3, e = d + 3, f = (j * nx + i) * 3;
+      if (refresh) { wind((p[a] + p[e]) / 2, (p[a + 1] + p[e + 1]) / 2, t); wq[f] = W[0]; wq[f + 1] = W[1]; wq[f + 2] = W[2]; }
+      const ux = p[e] - p[a], uy = p[e + 1] - p[a + 1], uz = p[e + 2] - p[a + 2], vx = p[d] - p[b], vy = p[d + 1] - p[b + 1], vz = p[d + 2] - p[b + 2];
+      let nx_ = uy * vz - uz * vy, ny_ = uz * vx - ux * vz, nz_ = ux * vy - uy * vx;
+      const len = Math.hypot(nx_, ny_, nz_) || 1; nx_ /= len; ny_ /= len; nz_ /= len;
+      const rx = wq[f] - (p[a] - q[a] + p[b] - q[b] + p[d] - q[d] + p[e] - q[e]) / (4 * DT),
+            ry = wq[f + 1] - (p[a + 1] - q[a + 1] + p[b + 1] - q[b + 1] + p[d + 1] - q[d + 1] + p[e + 1] - q[e + 1]) / (4 * DT),
+            rz = wq[f + 2] - (p[a + 2] - q[a + 2] + p[b + 2] - q[b + 2] + p[d + 2] - q[d + 2] + p[e + 2] - q[e + 2]) / (4 * DT);
+      const u = rx * nx_ + ry * ny_ + rz * nz_, push = c.K * Math.abs(u) * u * 0.25;      // a quarter to each corner
+      const fx = push * nx_, fy = push * ny_, fz = push * nz_;
+      acc[a] += fx; acc[a + 1] += fy; acc[a + 2] += fz; acc[b] += fx; acc[b + 1] += fy; acc[b + 2] += fz;
+      acc[d] += fx; acc[d + 1] += fy; acc[d + 2] += fz; acc[e] += fx; acc[e + 1] += fy; acc[e + 2] += fz;
+    }
+    // Verlet: the next place from this one and the last
+    for (let k = 0; k < n; k++) { const a = k * 3;
+      if (inv[k] === 0) { q[a + 2] = p[a + 2]; p[a + 2] = lineZ(p[a], t + DT); continue; }
+      for (let m = 0; m < 3; m++) { const now = p[a + m]; p[a + m] = now + (now - q[a + m]) * 0.996 + acc[a + m] * DT * DT; q[a + m] = now; } }
+    // threads do not stretch
+    const { A, B, R, S } = c, nc = A.length;
+    for (let it = 0; it < ITER; it++) for (let k = 0; k < nc; k++) {
+      const a = A[k] * 3, b = B[k] * 3, wa = inv[A[k]], wb = inv[B[k]], ws = wa + wb; if (ws === 0) continue;
+      const ex = p[b] - p[a], ey = p[b + 1] - p[a + 1], ez = p[b + 2] - p[a + 2], d = Math.hypot(ex, ey, ez) || 1e-9, g = (d - R[k]) / d * S[k] / ws;
+      p[a] += ex * g * wa; p[a + 1] += ey * g * wa; p[a + 2] += ez * g * wa; p[b] -= ex * g * wb; p[b + 1] -= ey * g * wb; p[b + 2] -= ez * g * wb;
+    }
+    for (let k = 0; k < n; k++) { if (inv[k] === 0) continue;
+      const a = k * 3, b = c.tether[k] * 3, ex = p[a] - p[b], ey = p[a + 1] - p[b + 1], ez = p[a + 2] - p[b + 2], d = Math.hypot(ex, ey, ez);
+      if (d > c.reach[k]) { const g = c.reach[k] / d; p[a] = p[b] + ex * g; p[a + 1] = p[b + 1] + ey * g; p[a + 2] = p[b + 2] + ez * g; }
+      if (p[a + 1] < 0.03) p[a + 1] = 0.03; }
+    // a crack: the hem was flying and is suddenly pulled up short
+    let sp = 0;
+    for (let i = 0; i < nxp; i++) { const a = (ny * nxp + i) * 3; sp += Math.hypot(p[a] - q[a], p[a + 1] - q[a + 1], p[a + 2] - q[a + 2]) / DT; }
+    sp /= nxp; c.slow += (sp - c.slow) * DT / 0.12;
+    const drop = c.slow - sp;
+    if (drop > c.snap && t - c.last > 0.3 && t > 2) { events.push({ t, cloth: c.ci, amp: clamp(drop / (c.snap * 3), 0.2, 1) }); c.last = t; }
+  }
+  steps++; T = steps * DT;
+}
+
+// ------------------------------------------------------------------- camera
+let VW = 0, VH = 0, F = 1000, CX = 0, CY = 0;
+const fw = (() => { const d = [AIM[0] - CAM[0], AIM[1] - CAM[1], AIM[2] - CAM[2]], n = Math.hypot(...d); return d.map(v => v / n); })();
+const rt = (() => { const r = [-fw[2], 0, fw[0]], n = Math.hypot(...r); return r.map(v => v / n); })();          // forward × up
+const upv = [rt[1] * fw[2] - rt[2] * fw[1], rt[2] * fw[0] - rt[0] * fw[2], rt[0] * fw[1] - rt[1] * fw[0]];
+const P = [0, 0, 0];
+function project(x, y, z) {
+  const dx = x - CAM[0], dy = y - CAM[1], dz = z - CAM[2];
+  const zc = Math.max(0.2, dx * fw[0] + dy * fw[1] + dz * fw[2]);
+  P[0] = CX + F * (dx * rt[0] + dy * rt[1] + dz * rt[2]) / zc; P[1] = CY - F * (dx * upv[0] + dy * upv[1] + dz * upv[2]) / zc; P[2] = zc;
+  return P;
+}
+const shadowOf = (x, y, z) => { const s = y / -SUN[1]; return project(x + SUN[0] * s, 0, z + SUN[2] * s); };
+function fit() { VW = windowWidth; VH = windowHeight; F = Math.min(1.06 * VW, 2.0 * VH); CX = VW / 2; CY = VH * 0.56; }
+
+// ----------------------------------------------------------------- drawing
+let ctx, skyImg, blades = [], hedge = [], order = [];
+const SKW = 90, SKH = 34;
+
+function drawSky(t) {
+  const c = cloud(t - 6 / SHADE), hz = project(0, 0, -400)[1];
+  const top = mix(lab([0.74, 0.07, 245]), lab([0.66, 0.015, 255]), c), low = mix(lab([0.94, 0.035, 78]), lab([0.80, 0.008, 250]), c);
+  const g = ctx.createLinearGradient(0, 0, 0, hz);
+  for (let k = 0; k <= 4; k++) g.addColorStop(k / 4, ink(mix(top, low, Math.pow(k / 4, 1.4))));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, VW, hz + 2);
+  // clouds: a small image of noise, drifting with the wind, thickening with the score
+  skyImg.loadPixels();
+  const th = 0.60 - 0.30 * c, px = skyImg.pixels, shade = 235 - 70 * c;
+  for (let j = 0; j < SKH; j++) for (let i = 0; i < SKW; i++) {
+    const v = noise(i * 0.055 - t * 0.035 + 300, j * 0.14 + 40, t * 0.02), a = smooth(th, th + 0.22, v) * (0.35 + 0.65 * (1 - j / SKH) + 0.4 * c);
+    const k = (j * SKW + i) * 4, lum = shade + 20 * (v - th) * (1 - c);
+    px[k] = lum; px[k + 1] = lum; px[k + 2] = lum + 6; px[k + 3] = 255 * clamp(a) * 0.9;
+  }
+  skyImg.updatePixels();
+  image(skyImg, 0, 0, VW, hz);
+  return hz;
+}
+
+function drawGround(t, hz) {
+  { const s0 = sunAt(0, t); ctx.fillStyle = rgb(0.50 + 0.17 * s0, -0.022 - 0.012 * s0, 0.062 + 0.03 * s0); } ctx.fillRect(0, hz, VW, VH - hz);
+  // the field, in strips across x so that the cloud's shadow has an edge
+  const N = 26, x0 = -16, x1 = 16;
+  for (let k = 0; k < N; k++) {
+    const xa = x0 + (x1 - x0) * k / N, xb = x0 + (x1 - x0) * (k + 1) / N, s = sunAt((xa + xb) / 2, t);
+    const a = project(xa, 0, -60), ax = a[0], ay = a[1], b = project(xb, 0, -60), bx = b[0], by = b[1];
+    const c = project(xb, 0, 7.6), cx = c[0], cy = c[1], d = project(xa, 0, 7.6), dx = d[0], dy = d[1];
+    ctx.fillStyle = rgb(0.50 + 0.17 * s, -0.022 - 0.012 * s, 0.062 + 0.03 * s);
+    ctx.beginPath(); ctx.moveTo(ax - 1, ay); ctx.lineTo(bx + 1, by); ctx.lineTo(cx + (cx - bx) * 2 + 1, cy + (cy - by) * 2); ctx.lineTo(dx + (dx - ax) * 2 - 1, dy + (dy - ay) * 2); ctx.fill();
+  }
+  // a far hedge
+  const s = sunAt(0, t);
+  ctx.fillStyle = rgb(0.36 + 0.08 * s, -0.02, 0.03); ctx.beginPath(); ctx.moveTo(0, hz + 2);
+  hedge.forEach((h, i) => ctx.lineTo(i / (hedge.length - 1) * VW, hz - h * VH));
+  ctx.lineTo(VW, hz + 2); ctx.fill();
+  // grass: every blade leans with the wind where it stands
+  ctx.lineCap = 'round';
+  for (const b of blades) {
+    const sp = speedAt(b.x, t) * (0.6 + 0.8 * noise(b.x * 0.9 - t * 1.6, b.z * 0.9, t * 0.5)), lean = clamp(sp / 9) * 0.9, sun = sunAt(b.x, t);
+    const th = HEADING + b.j, hx = Math.cos(th) * lean * b.h, hzz = Math.sin(th) * lean * b.h, hy = b.h * Math.sqrt(1 - lean * lean * 0.8);
+    project(b.x, 0, b.z); const x0 = P[0], y0 = P[1], zc = P[2];
+    project(b.x + hx, hy, b.z + hzz);
+    ctx.strokeStyle = rgb(b.L - 0.12 * (1 - sun) + 0.06 * lean, -0.03, 0.07 + 0.02 * sun); ctx.lineWidth = Math.max(0.7, F * 0.012 / zc);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(P[0], P[1]); ctx.stroke();
+  }
+}
+
+function drawShadows(t) {
+  // every patch of every cloth, thrown along the light onto the ground, as one shape
+  const s = sunAt(0.5, t); if (s < 0.14) return;
+  ctx.beginPath();
+  for (const c of cloths) {
+    const { p, nxp, nx, ny, gx, gy, n } = c;
+    for (let k = 0; k < n; k++) { shadowOf(p[k * 3], p[k * 3 + 1], p[k * 3 + 2]); gx[k] = P[0]; gy[k] = P[1]; }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const a = j * nxp + i, b = a + 1, d = a + nxp, e = d + 1;
+      const area = (gx[e] - gx[a]) * (gy[d] - gy[b]) - (gx[d] - gx[b]) * (gy[e] - gy[a]);
+      ctx.moveTo(gx[a], gy[a]);
+      if (area > 0) { ctx.lineTo(gx[b], gy[b]); ctx.lineTo(gx[e], gy[e]); ctx.lineTo(gx[d], gy[d]); }
+      else { ctx.lineTo(gx[d], gy[d]); ctx.lineTo(gx[e], gy[e]); ctx.lineTo(gx[b], gy[b]); }
+      ctx.closePath();
+    }
+  }
+  const alpha = 0.40 * smooth(0.14, 0.9, s);
+  ctx.fillStyle = rgb(0.27, -0.01, 0.03, alpha); ctx.fill();
+  // the posts and the line throw shadows too
+  ctx.strokeStyle = rgb(0.27, -0.01, 0.03, alpha); ctx.lineCap = 'butt';
+  for (const x of [-POST, POST]) { project(x, 0, 0); const ax = P[0], ay = P[1], w = F * 0.09 / P[2]; shadowOf(x, TOP + 0.12, 0);
+    ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(P[0], P[1]); ctx.stroke(); }
+  ctx.lineWidth = 1.2; ctx.beginPath();
+  for (let k = 0; k <= 40; k++) { const x = -POST + 2 * POST * k / 40; shadowOf(x, lineY(x), lineZ(x, t)); k ? ctx.lineTo(P[0], P[1]) : ctx.moveTo(P[0], P[1]); }
+  ctx.stroke();
+}
+
+function drawLine(t) {
+  const s = sunAt(0, t);
+  for (const x of [-POST, POST]) {                     // posts
+    project(x, 0, 0); const ax = P[0], ay = P[1], wa = F * 0.10 / P[2]; project(x, TOP + 0.12, 0); const bx = P[0], by = P[1], wb = F * 0.10 / P[2];
+    ctx.fillStyle = rgb(0.36 + 0.06 * s, 0.01, 0.025);
+    ctx.beginPath(); ctx.moveTo(ax - wa / 2, ay); ctx.lineTo(ax + wa / 2, ay); ctx.lineTo(bx + wb / 2, by); ctx.lineTo(bx - wb / 2, by); ctx.fill();
+    ctx.fillStyle = rgb(0.52 + 0.14 * s, 0.012, 0.035);    // the lit edge
+    ctx.beginPath(); ctx.moveTo(ax - wa / 2, ay); ctx.lineTo(ax - wa * 0.18, ay); ctx.lineTo(bx - wb * 0.18, by); ctx.lineTo(bx - wb / 2, by); ctx.fill();
+  }
+  ctx.strokeStyle = rgb(0.30, 0, 0.01, 0.9); ctx.lineWidth = Math.max(1, F * 0.0012); ctx.lineCap = 'round'; ctx.beginPath();
+  for (let k = 0; k <= 60; k++) { const x = -POST + 2 * POST * k / 60; project(x, lineY(x), lineZ(x, t)); k ? ctx.lineTo(P[0], P[1]) : ctx.moveTo(P[0], P[1]); }
+  ctx.stroke();
+}
+
+function drawCloths(t) {
+  // project, find a normal at every point, shade every patch, paint far to near
+  let m = 0;
+  for (const c of cloths) {
+    const { p, nxp, nyp, nx, ny, n, nrm, sx, sy, sz } = c;
+    nrm.fill(0);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const a = (j * nxp + i) * 3, b = a + 3, d = a + nxp * 3, e = d + 3;
+      const ux = p[e] - p[a], uy = p[e + 1] - p[a + 1], uz = p[e + 2] - p[a + 2], vx = p[d] - p[b], vy = p[d + 1] - p[b + 1], vz = p[d + 2] - p[b + 2];
+      const X = uy * vz - uz * vy, Y = uz * vx - ux * vz, Z = ux * vy - uy * vx;
+      for (const k of [a, b, d, e]) { nrm[k] += X; nrm[k + 1] += Y; nrm[k + 2] += Z; }
+    }
+    for (let k = 0; k < n; k++) { project(p[k * 3], p[k * 3 + 1], p[k * 3 + 2]); sx[k] = P[0]; sy[k] = P[1]; sz[k] = P[2]; }
+    for (let e = 0; e < c.nq; e++) { const i = e % nx, j = (e - i) / nx, a = j * nxp + i;
+      const o = order[m++]; o.c = c; o.e = e; o.a = a; o.z = sz[a] + sz[a + 1] + sz[a + nxp] + sz[a + nxp + 1]; }
+  }
+  order.sort((u, v) => v.z - u.z);
+  ctx.lineWidth = 0.7; ctx.lineJoin = 'round';
+  for (const o of order) {
+    const c = o.c, a = o.a, b = a + 1, d = a + c.nxp, e = d + 1, { p, nrm, sx, sy, base } = c;
+    let X = nrm[a * 3] + nrm[b * 3] + nrm[d * 3] + nrm[e * 3], Y = nrm[a * 3 + 1] + nrm[b * 3 + 1] + nrm[d * 3 + 1] + nrm[e * 3 + 1], Z = nrm[a * 3 + 2] + nrm[b * 3 + 2] + nrm[d * 3 + 2] + nrm[e * 3 + 2];
+    const len = Math.hypot(X, Y, Z) || 1; X /= len; Y /= len; Z /= len;
+    const tx = CAM[0] - p[a * 3], ty = CAM[1] - p[a * 3 + 1], tz = CAM[2] - p[a * 3 + 2], tl = Math.hypot(tx, ty, tz);
+    let facing = (X * tx + Y * ty + Z * tz) / tl; if (facing < 0) { X = -X; Y = -Y; Z = -Z; facing = -facing; }
+    const toSun = -(X * SUN[0] + Y * SUN[1] + Z * SUN[2]), sun = sunAt(p[a * 3], t);
+    // the sun is behind the line: a patch turned away from it is lit through
+    const through = toSun < 0 ? Math.pow(-toSun, 0.8) : 0, front = toSun > 0 ? toSun : 0;
+    const light = 0.70 + 0.10 * (facing - 0.7) + 0.05 * Y + sun * (0.36 * through + 0.30 * front - 0.06) ;
+    const f = o.e * 3, L = base[f], warm = sun * through;
+    ctx.fillStyle = ctx.strokeStyle = rgb(clamp(L * light + 0.03 * warm, 0, 0.985), base[f + 1] * (0.9 + 0.3 * warm) + 0.004 * warm - 0.003 * (1 - sun), base[f + 2] * (0.9 + 0.3 * warm) + 0.014 * warm - 0.012 * (1 - sun));
+    ctx.beginPath(); ctx.moveTo(sx[a], sy[a]); ctx.lineTo(sx[b], sy[b]); ctx.lineTo(sx[e], sy[e]); ctx.lineTo(sx[d], sy[d]); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  // pegs
+  for (const c of cloths) for (const k of c.pins) {
+    const w = F * 0.022 / c.sz[k], h = F * 0.085 / c.sz[k];
+    ctx.fillStyle = rgb(0.60, 0.03, 0.07); ctx.fillRect(c.sx[k] - w / 2, c.sy[k] - h * 0.45, w, h);
+    ctx.fillStyle = rgb(0.76, 0.03, 0.07); ctx.fillRect(c.sx[k] - w / 2, c.sy[k] - h * 0.45, w * 0.4, h);
+  }
+}
+
+// -------------------------------------------------------------------- sound
+// The wind is two bands of noise, one in each ear, each following the gust
+// where its end of the line stands, so a gust crosses your head with the
+// picture. The line hums at a pitch that rises with the wind (an aeolian
+// tone). A crack is a short burst of low noise and a falling thump, placed
+// where its cloth hangs.
+const noiseOf = new WeakMap();
+function noiseBuf(ac) {
+  if (!noiseOf.has(ac)) { const r = mulberry32(SEED + 1), b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1; noiseOf.set(ac, b); }
+  return noiseOf.get(ac);
+}
+function windVoice(ac, out) {
+  const ears = [-1, 1].map((side, i) => {
+    const s = ac.createBufferSource(), bp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), g = ac.createGain(), g2 = ac.createGain(), pan = ac.createStereoPanner();
+    s.buffer = noiseBuf(ac); s.loop = true; bp.type = 'bandpass'; bp.Q.value = 0.7; lp.type = 'lowpass'; lp.frequency.value = 170;
+    pan.pan.value = side * 0.8; g.gain.value = 0; g2.gain.value = 0;
+    s.connect(bp).connect(g).connect(pan).connect(out); s.connect(lp).connect(g2).connect(pan);
+    s.start(0, i * 0.83);
+    return { x: side * 3, bp, g, g2 };
+  });
+  const hs = ac.createBufferSource(), hb = ac.createBiquadFilter(), hg = ac.createGain();
+  hs.buffer = noiseBuf(ac); hs.loop = true; hb.type = 'bandpass'; hb.Q.value = 34; hg.gain.value = 0;
+  hs.connect(hb).connect(hg).connect(out); hs.start(0, 1.31);
+  let first = true;
+  return function set(t, when) {                   // the weather at score second t, to be heard at `when`
+    const put = (param, v) => first ? param.setValueAtTime(v, when) : param.linearRampToValueAtTime(v, when);
+    for (const e of ears) { const s = speedAt(e.x, t);
+      put(e.g.gain, 0.05 + 0.8 * Math.pow(s / 12, 1.4)); put(e.bp.frequency, 320 + 75 * s); put(e.g2.gain, 1.4 * Math.pow(s / 12, 2)); }
+    const s = speedAt(0, t); put(hb.frequency, 60 + 36 * s); put(hg.gain, 2.6 * smooth(3.5, 11, s));
+    first = false;
+  };
+}
+function voiceCrack(ac, out, ev, when) {
+  const c = CLOTHS[ev.cloth], f = c.crack, pan = ac.createStereoPanner(); pan.pan.value = clamp((c.x + c.w / 2) / 3.3, -1, 1); pan.connect(out);
+  const s = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain(), len = 0.05 + 14 / f;
+  s.buffer = noiseBuf(ac); bp.type = 'bandpass'; bp.frequency.value = f * 1.6; bp.Q.value = 0.8;
+  g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(0.5 * ev.amp, when + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, when + len);
+  s.connect(bp).connect(g).connect(pan); s.start(when, (ev.t * 0.371) % 1.7); s.stop(when + len + 0.02);
+  const o = ac.createOscillator(), g2 = ac.createGain();
+  o.frequency.setValueAtTime(f * 0.55, when); o.frequency.exponentialRampToValueAtTime(f * 0.28, when + len);
+  g2.gain.setValueAtTime(0.0001, when); g2.gain.exponentialRampToValueAtTime(0.30 * ev.amp, when + 0.004); g2.gain.exponentialRampToValueAtTime(0.0001, when + len);
+  o.connect(g2).connect(pan); o.start(when); o.stop(when + len + 0.02);
+}
+function master(ac) { const g = ac.createGain(), comp = ac.createDynamicsCompressor(); g.gain.value = 0.8; g.connect(comp).connect(ac.destination); return g; }
+
+// --------------------------------------------------------------------- time
+const Q = new URLSearchParams(location.search);
+const HOLD = Q.has('u'), PROBE = Q.has('probe') ? (parseFloat(Q.get('probe')) || 20) : 0;
+const ENTER = PROBE || parseFloat(Q.get('u') ?? Q.get('s') ?? '0') || 0;
+let last = 0, owed = 0, ac = null, bus = null, setWind = null, sounding = false, windTo = 0, heard = 0, probe = null;
+
+function soundOn() {
+  if (HOLD) return;
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); bus = master(ac); setWind = windVoice(ac, bus); }
+  if (sounding) { sounding = false; ac.suspend(); return; }       // a second click is silence again
+  ac.resume(); sounding = true; windTo = T; heard = events.length;
+}
+
+function setup() {
+  createCanvas(windowWidth, windowHeight); fit();
+  ctx = drawingContext; noiseSeed(SEED); noiseDetail(2, 0.5); randomSeed(SEED);
+  const rnd = mulberry32(SEED);
+  cloths = CLOTHS.map((o, i) => makeCloth(o, i, rnd));
+  order = Array.from({ length: cloths.reduce((s, c) => s + c.nq, 0) }, () => ({}));
+  skyImg = createImage(SKW, SKH);
+  for (let k = 0; k < 1500; k++) { const z = 7.4 - 15 * Math.pow(random(), 1.7);            // more grass close by
+    blades.push({ x: random(-9, 9) * (1 + (7.4 - z) * 0.04), z, h: random(0.07, 0.2), j: random(-0.5, 0.5), L: random(0.50, 0.74) }); }
+  blades.sort((a, b) => a.z - b.z);
+  for (let k = 0; k < 120; k++) hedge.push(0.010 + 0.022 * noise(k * 0.11, 7) + 0.03 * Math.pow(noise(k * 0.045, 99), 4) * 4);
+  for (let k = 0; k < Math.round(ENTER / DT); k++) step();
+  if (PROBE) runProbe(PROBE);
+  document.querySelector('canvas').addEventListener('pointerdown', soundOn); window.addEventListener('keydown', soundOn);
+  last = performance.now();
+}
+function windowResized() { resizeCanvas(windowWidth, windowHeight); fit(); }
+
+function draw() {
+  const now = performance.now();
+  if (!HOLD) { owed = Math.min(owed + (now - last) / 1000, 0.06); while (owed >= DT) { step(); owed -= DT; } }
+  last = now;
+  const t = T % LOOP;
+  const hz = drawSky(t); drawGround(t, hz); drawShadows(t); drawLine(t); drawCloths(t);
+  if (sounding && ac.state === 'running') {
+    while (windTo < T + 0.4) { windTo += 0.1; setWind(windTo, ac.currentTime + Math.max(0.01, windTo - T)); }
+    for (; heard < events.length; heard++) voiceCrack(ac, bus, events[heard], ac.currentTime + 0.01);
+  }
+  if (!sounding && !HOLD) { ctx.fillStyle = 'rgba(40,40,45,0.5)'; ctx.font = `${Math.max(10, VW * 0.011)}px ui-monospace, Menlo, monospace`; ctx.textAlign = 'right'; ctx.fillText('click for sound', VW - 18, VH - 16); }
+  if (probe) drawProbe();
+  window.piece = { second: +t.toFixed(2), loop: LOOP, wind: +speedAt(0, T).toFixed(1), sun: +sunAt(0, T).toFixed(2),
+                   cracks: events.length, lastCrack: events.length ? CLOTHS[events[events.length - 1].cloth].name : '-', sound: sounding ? 'on' : 'off' };
+}
+
+// ------------------------------------------------------------------- probe
+// ?probe=N runs the first N seconds of weather, renders their sound offline
+// and draws the wave across the foot of the page, so the sound can be seen.
+function drawProbe() {
+  const h = VH * 0.2, y = VH - h, mid = y + h / 2;
+  ctx.fillStyle = 'rgba(240,238,230,0.93)'; ctx.fillRect(0, y, VW, h); ctx.fillStyle = '#222';
+  for (let x = 0; x < VW; x++) { const [lo, hi] = probe.cols[Math.floor(x / VW * probe.cols.length)]; ctx.fillRect(x, mid - hi * h / 2, 1, Math.max(1, (hi - lo) * h / 2)); }
+}
+function runProbe(secs) {
+  const sr = 44100, oc = new OfflineAudioContext(2, Math.ceil(secs * sr), sr), out = master(oc), set = windVoice(oc, out);
+  for (let t = 0; t <= secs; t += 0.1) set(t, t + 0.001);
+  for (const ev of events) if (ev.t < secs - 0.3) voiceCrack(oc, out, ev, ev.t + 0.001);
+  oc.startRendering().then(buf => {
+    const L = buf.getChannelData(0), R = buf.getChannelData(1), n = L.length, cols = [], rms = [], bal = [];
+    let peak = 0; const per = Math.ceil(n / 1200);
+    for (let c = 0; c * per < n; c++) { let lo = 0, hi = 0;
+      for (let i = c * per; i < Math.min(n, (c + 1) * per); i++) { const v = (L[i] + R[i]) / 2; if (v < lo) lo = v; if (v > hi) hi = v; }
+      cols.push([lo, hi]); }
+    for (let s = 0; s < secs; s += 2) { let ql = 0, qr = 0, m = 0;
+      for (let i = s * sr; i < Math.min(n, (s + 2) * sr); i++) { ql += L[i] * L[i]; qr += R[i] * R[i]; m++; peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); }
+      rms.push(+Math.sqrt((ql + qr) / (2 * m)).toFixed(3)); bal.push(+((Math.sqrt(qr / m) - Math.sqrt(ql / m)) / (Math.sqrt(qr / m) + Math.sqrt(ql / m) + 1e-9)).toFixed(2)); }
+    probe = { cols };
+    const per10 = []; for (let s = 0; s < secs; s += 10) per10.push(CLOTHS.map((c, i) => events.filter(e => e.cloth === i && e.t >= s && e.t < s + 10).length).join('/'));
+    window.probe = { seconds: secs, peak: +peak.toFixed(3), rmsPer2s: rms, rightMinusLeftPer2s: bal, cracks: events.length, cracksPer10sByCloth: per10 };
+    console.log('probe ' + JSON.stringify(window.probe));
+  });
+}
+</script>
+</body>
+</html>
