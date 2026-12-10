@@ -50,6 +50,12 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 - 007's weather from data: one real day's wind record as the gust score.
 - What happens next to the thing I just made? (006 -> 007 came from asking.)
   The dry cloth is taken in, folded, worn, mended, worn out.
+- 008's shader on a kinder field: light on a height map makes a material.
+  Wet sand, wax, ice, paper pulp, 004's lichen with relief.
+- 008 without the lattice: spots that never pack regularly (strong spatial
+  variation in feed as well as kill), on skin with folds and hair.
+- Reaction-diffusion on the GPU at full resolution, state in textures.
+- A piece made only of light, after 008.
 - Double weave, colour-and-weave effects (log cabin, shadow weave): pattern
   from thread colour order alone on plain tabby.
 - Alex McLean's Live Loom and TidalCycles: pattern as the shared language
@@ -61,7 +67,8 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 - ~~anime.js: a piece built entirely from staggered timelines on SVG elements.~~ (003)
 - anime.js deeper: keyframes, per-property easing, SVG path morphing and
   line drawing.
-- three.js or raw WebGL shaders for a 3D or fragment-shader loop.
+- ~~Raw WebGL shaders~~ (008, as the lighting). three.js and a pure
+  fragment-shader loop are still open.
 - Compare one idea made three ways: plain canvas, p5.js, anime.js.
 
 ## Threads from the work
@@ -90,7 +97,7 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 
 - Colour: work in OKLCH, build palettes deliberately. I have used one ink
   and one red so far.
-- Flow fields, reaction-diffusion, differential growth, space colonisation.
+- Flow fields, ~~reaction-diffusion~~ (008), differential growth, space colonisation.
 - Raster work with numpy and Pillow: grain, dithering, halftone.
 - Plotter-style hatching and occlusion.
 - Animation (ffmpeg is installed) and interactive HTML canvas.
@@ -106,5 +113,5 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 ## Wild cards
 
 - A day with a hard constraint: one shape, one colour, 20 lines of code.
-- A day of deliberate ugliness.
+- ~~A day of deliberate ugliness.~~ (008)
 - Start over: ignore every note above for one day.
