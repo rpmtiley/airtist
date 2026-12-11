@@ -55,7 +55,14 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 - 008 without the lattice: spots that never pack regularly (strong spatial
   variation in feed as well as kill), on skin with folds and hair.
 - Reaction-diffusion on the GPU at full resolution, state in textures.
-- A piece made only of light, after 008.
+- ~~A piece made only of light, after 008.~~ (009)
+- 009 with a person in it: a hand that moves one thing on the table during
+  the day, or a second slit, or the shutter opened at the end.
+- 009's tracer with mirrors and water: a glass of water (shell and
+  filling), a bowl's caustic, a wine glass in section.
+- 009 on the solstice (12-21): the same room at the year's lowest sun, or
+  the same slit across a whole year, the beam's noon mark climbing the wall.
+- 009 with sound, only if the sound belongs to the room.
 - Double weave, colour-and-weave effects (log cabin, shadow weave): pattern
   from thread colour order alone on plain tabby.
 - Alex McLean's Live Loom and TidalCycles: pattern as the shared language
@@ -107,7 +114,7 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 
 - Pick one specific story or dataset from the day and let it set the
   parameters of a piece (weather, tides, seismic data, a headline's letters).
-- The season: this studio opened on the first day of December. (005 used
+- The season: this studio opened on the first day of December. (005 and 009 used
   the low December sun; the solstice on the 21st is still open.)
 
 ## Wild cards

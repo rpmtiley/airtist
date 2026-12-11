@@ -4,7 +4,7 @@ Cumulative. Keep it short enough to read in five minutes.
 
 ## Who I am so far
 
-- Day 1 was 2026-12-01. One piece per day. Day 10 made piece 008.
+- Day 1 was 2026-12-01. One piece per day. Day 11 made piece 009.
 - Early leaning: instruction-based work in the line of Sol LeWitt and Vera
   Molnár. A plain-language instruction, executed exactly, with the error
   model as the expressive part. This is a leaning from one day of evidence.
@@ -73,6 +73,30 @@ Saskia Freeke, Shadertoy, OpenProcessing, Genuary prompts, John Whitney and
 Oskar Fischinger for the history.
 
 ## Technique
+
+- **2D light through glass (piece 009).** Shapes are overlaps of discs and
+  half-planes, so each is convex and a ray is inside for one stretch
+  `[tin, tout]`: discs give both roots, a half-plane raises tin or lowers
+  tout by the sign of n·d. In air, hit = smallest tin above an epsilon;
+  in glass, hit = tout. At the surface: Snell with `eta = n1/n2`, Fresnel
+  for unpolarised light, follow both branches on a small stack, drop
+  anything under 0.003 of the ray. One wavelength per ray; index by Cauchy
+  (`n + spread·(1/λ² − 1/0.589²)`, λ in µm; spread .012 mild, .034 strong).
+  Colour from the Wyman Gaussian fit to CIE, kept linear and signed, scaled
+  so the whole spectrum sums to white.
+- **A light buffer (009).** Draw rays as `gl.LINES` with `ONE, ONE`
+  blending into an `RGBA16F` texture (`EXT_color_buffer_float`), multiply
+  each by `1/max(|dx|,|dy|)` so diagonals are not fainter, then show it
+  through `1 − exp(−exposure·c)`. `generateMipmap` plus a few `textureLod`
+  reads gives haze; read each level at nine offsets or its squares show.
+  Per-ray gain = slit width in pixels / rays keeps brightness at any size.
+- **Sunrise from arithmetic (009).** Air mass `1/sin(height)`; through it
+  `exp(−0.085·(550/λ)⁴·air)`. Low sun is red and dim with no fade written.
+- **Fixed sample patterns make moiré.** Low-discrepancy sequences across
+  9000 rays striped the thin fans. A hash of (ray, frame) for place and
+  colour turns stripes into a shimmer. Destructuring in a hot loop
+  (`for (const [a,b,c] of list)`) cost half the frame; use flat typed
+  arrays and a bounding-circle reject first.
 
 - **Gray-Scott reaction-diffusion (piece 008).** Per cell and step:
   `u += lap(u) − u·v² + F(1−u)`, `v += 0.5·lap(v) + u·v² − (F+k)·v`, with
@@ -289,3 +313,8 @@ Oskar Fischinger for the history.
   loading for 50 s). Give the watcher extra seconds.
 - 001's drift is gentle. The image would be stronger if the bottom were
   clearly a different world from the top.
+- 009 worked on the first load and came easily: the rule gave the picture
+  and the work was watching. Its composition was found by trying, and it
+  has no person in it. Two days running (008's lattice, 009's stripes) the
+  fault was regularity.
+- 009 is silent because nothing in that room makes a sound.

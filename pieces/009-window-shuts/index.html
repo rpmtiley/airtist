@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>009 — A Small Hole in My Window-Shuts</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// 009 — A Small Hole in My Window-Shuts
+// 2026-12-11. Plain JavaScript and raw WebGL 2. Nothing is left to chance.
+//
+// A dark room seen from above. One slit in the shutter of a south window.
+// The December sun crosses the sky once per loop, so the beam swings across
+// a table. Glass things stand on the table. None of them is drawn. Every
+// mark on the screen is a ray of one wavelength, bent and split by the
+// rules of Snell and Fresnel, added to the rays that cross it.
+//
+//   ?s=40   enter the loop at second 40
+//   ?u=40   hold second 40 still
+
+'use strict';
+
+// ---------------------------------------------------------------- the score
+const LOOP = 96;                 // seconds: one day and one short night
+const DAWN = 3, DUSK = 91;       // the sun is up between these
+const SWING = 35;                // degrees the beam swings either side of square
+const NOON_HEIGHT = 21;          // degrees: the sun's height at noon in December
+// The clock lingers where the light has found something: [day fraction, width, weight]
+const LINGER = [
+  [0.215, 0.050, 1.6],           // the prism
+  [0.505, 0.060, 1.4],           // the large marble
+  [0.690, 0.040, 1.2],           // the half round
+  [0.895, 0.040, 1.5],           // the stopper
+];
+// Clouds: [second, length, depth]
+const CLOUDS = [[35.5, 5.5, 0.82], [70, 3, 0.5]];
+
+// ---------------------------------------------------------------- the room
+// World units: 1600 x 900. The room's walls are a box inside that.
+const WORLD_W = 1600, WORLD_H = 900;
+const ROOM = { x0: 46, y0: 46, x1: 1554, y1: 854 };
+const SLIT = { x: 46, y: 450, half: 17 };
+const SUN_WIDTH = 0.6;           // degrees: the sun is a disc, so the beam spreads
+
+// Every thing is the overlap of discs and half-planes, so it is convex and a
+// ray is inside it for one stretch only.
+//   disc: [cx, cy, r]      half-plane: [nx, ny, c] meaning n·p <= c
+// `within` is a circle that holds the whole thing, so most rays can pass it by cheaply.
+// n: refractive index at 589 nm. spread: how much the index changes with colour.
+const deg = Math.PI / 180;
+function polygon(cx, cy, pts, turn) {
+  const c = Math.cos(turn * deg), s = Math.sin(turn * deg);
+  const P = pts.map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]);
+  const planes = [];
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length];
+    let nx = b[1] - a[1], ny = a[0] - b[0];
+    const l = Math.hypot(nx, ny); nx /= l; ny /= l;
+    let d = nx * a[0] + ny * a[1];
+    if (nx * cx + ny * cy > d) { nx = -nx; ny = -ny; d = -d; }
+    planes.push([nx, ny, d]);
+  }
+  return planes;
+}
+const tri = h => [[0, -h * 2 / 3], [h / Math.sqrt(3), h / 3], [-h / Math.sqrt(3), h / 3]];
+const box = (w, h) => [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
+
+const hex = r => [0, 1, 2, 3, 4, 5].map(i => [r * Math.cos(i * 60 * deg), r * Math.sin(i * 60 * deg)]);
+// A disc cut by a straight edge through its middle; `faces` is where the flat side looks.
+const cut = (cx, cy, faces) => { const nx = Math.cos(faces * deg), ny = Math.sin(faces * deg); return [[nx, ny, nx * cx + ny * cy]]; };
+
+const THINGS = [
+  // the morning side of the table
+  { name: 'prism',        n: 1.62, spread: 0.034, discs: [], planes: polygon(500, 292, tri(150), 8), within: [500, 292, 101] },
+  { name: 'small marble', n: 1.50, spread: 0.012, discs: [[1150, 300, 40]], planes: [], within: [1150, 300, 41] },
+  { name: 'small marble', n: 1.50, spread: 0.012, discs: [[905, 170, 44]], planes: [], within: [905, 170, 45] },
+  // noon
+  { name: 'large marble', n: 1.50, spread: 0.012, discs: [[792, 452, 74]], planes: [], within: [792, 452, 75] },
+  { name: 'lens',         n: 1.52, spread: 0.014, discs: [[1240, 560, 200], [1500, 430, 200]], planes: [], within: [1370, 495, 140] },
+  // the afternoon side
+  { name: 'half round',   n: 1.56, spread: 0.022, discs: [[590, 578, 72]], planes: cut(590, 578, 40), within: [590, 578, 73] },
+  { name: 'small marble', n: 1.50, spread: 0.012, discs: [[1030, 660, 34]], planes: [], within: [1030, 660, 35] },
+  { name: 'stopper',      n: 1.62, spread: 0.034, discs: [], planes: polygon(516, 698, hex(64), 11), within: [516, 698, 65] },
+  { name: 'block',        n: 1.52, spread: 0.016, discs: [], planes: polygon(1290, 756, box(190, 84), -32), within: [1290, 756, 105] },
+];
+
+// ---------------------------------------------------------------- colour
+// Wavelength to linear sRGB, by the Gaussian fit of Wyman, Sloan and Shirley
+// to the CIE observer. Components may be negative; the sum of a whole
+// spectrum is white, and that is where white comes from in this piece.
+const BINS = 64, L0 = 400, L1 = 700;
+function g(l, mu, s1, s2) { const t = (l - mu) / (l < mu ? s1 : s2); return Math.exp(-0.5 * t * t); }
+const RGB = new Float32Array(BINS * 3), LAMBDA = new Float32Array(BINS);
+(function () {
+  const sum = [0, 0, 0];
+  for (let i = 0; i < BINS; i++) {
+    const l = L0 + (L1 - L0) * (i + 0.5) / BINS; LAMBDA[i] = l;
+    const X = 1.056 * g(l, 599.8, 37.9, 31.0) + 0.362 * g(l, 442.0, 16.0, 26.7) - 0.065 * g(l, 501.1, 20.4, 26.2);
+    const Y = 0.821 * g(l, 568.8, 46.9, 40.5) + 0.286 * g(l, 530.9, 16.3, 31.1);
+    const Z = 1.217 * g(l, 437.0, 11.8, 36.0) + 0.681 * g(l, 459.0, 26.0, 13.8);
+    RGB[i * 3]     =  3.2406 * X - 1.5372 * Y - 0.4986 * Z;
+    RGB[i * 3 + 1] = -0.9689 * X + 1.8758 * Y + 0.0415 * Z;
+    RGB[i * 3 + 2] =  0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+    for (let k = 0; k < 3; k++) sum[k] += RGB[i * 3 + k];
+  }
+  for (let i = 0; i < BINS; i++) for (let k = 0; k < 3; k++) RGB[i * 3 + k] *= BINS / sum[k];
+})();
+// Index of every thing at every wavelength (Cauchy: n rises toward the blue).
+for (const th of THINGS) {
+  th.D = new Float64Array(th.discs.flat()); th.P = new Float64Array(th.planes.flat());   // flat, for speed
+  th.nTab = new Float32Array(BINS);
+  for (let i = 0; i < BINS; i++) {
+    const um = LAMBDA[i] / 1000;
+    th.nTab[i] = th.n + th.spread * (1 / (um * um) - 1 / (0.589 * 0.589));
+  }
+}
+
+// ---------------------------------------------------------------- the sun
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// The clock: integrate slowness over the day and invert it with a table.
+const WARP = (function () {
+  const M = 2000, acc = new Float32Array(M + 1);
+  for (let i = 0; i < M; i++) {
+    const p = (i + 0.5) / M; let slow = 1;
+    for (const [c, w, k] of LINGER) slow += k * Math.exp(-0.5 * ((p - c) / w) ** 2);
+    acc[i + 1] = acc[i] + slow;
+  }
+  return function (q) {            // q: fraction of clock time -> fraction of the day
+    const target = q * acc[M]; let lo = 0, hi = M;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (acc[mid] < target) lo = mid; else hi = mid; }
+    return (lo + (target - acc[lo]) / (acc[hi] - acc[lo])) / M;
+  };
+})();
+const sunCol = new Float32Array(BINS * 3);
+const sun = { day: 0, bearing: 0, height: 0, power: 0, cloud: 0 };
+function setSun(t) {
+  const q = Math.min(1, Math.max(0, (t - DAWN) / (DUSK - DAWN)));
+  const day = WARP(q);
+  sun.day = day;
+  sun.bearing = (-SWING + 2 * SWING * day);                 // degrees; the beam's heading
+  sun.height = NOON_HEIGHT * Math.sin(Math.PI * day);        // degrees above the horizon
+  let cloud = 0;
+  for (const [a, len, depth] of CLOUDS) {
+    if (t > a && t < a + len) cloud = Math.max(cloud, depth * Math.sin(Math.PI * (t - a) / len) ** 2);
+  }
+  sun.cloud = cloud;
+  // The lower the sun, the more air its light crosses, and air takes the blue first.
+  const air = 1 / Math.sin(Math.max(sun.height, 0.6) * deg);
+  const up = smooth(0, 2.2, sun.height) * (t > DAWN && t < DUSK ? 1 : 0) * (1 - cloud);
+  let total = 0;
+  for (let i = 0; i < BINS; i++) {
+    const through = Math.exp(-0.085 * Math.pow(550 / LAMBDA[i], 4) * air - 0.03 * air) * up;
+    sunCol[i * 3] = RGB[i * 3] * through;
+    sunCol[i * 3 + 1] = RGB[i * 3 + 1] * through;
+    sunCol[i * 3 + 2] = RGB[i * 3 + 2] * through;
+    total += through;
+  }
+  sun.power = total / BINS;
+}
+
+// ---------------------------------------------------------------- tracing
+const RAYS = 9000;
+const MAXSEG = 480000, MAXPT = 120000;
+const seg = new Float32Array(MAXSEG * 10);   // two vertices of x, y, r, g, b
+const pts = new Float32Array(MAXPT * 5);
+let nSeg = 0, nPt = 0;
+const found = new Float32Array(THINGS.length);
+
+// Where is the ray inside this thing? Returns false, or fills HIT.
+const HIT = { tin: 0, tout: 0, nix: 0, niy: 0, nox: 0, noy: 0 };
+function span(th, ox, oy, dx, dy) {
+  let tin = -1e30, tout = 1e30, nix = 0, niy = 0, nox = 0, noy = 0;
+  const D = th.D, P = th.P;
+  for (let i = 0; i < D.length; i += 3) {
+    const r = D[i + 2], fx = ox - D[i], fy = oy - D[i + 1];
+    const b = fx * dx + fy * dy, disc = b * b - (fx * fx + fy * fy - r * r);
+    if (disc <= 0) return false;
+    const s = Math.sqrt(disc), a = -b - s, z = -b + s;
+    if (a > tin) { tin = a; nix = (fx + dx * a) / r; niy = (fy + dy * a) / r; }
+    if (z < tout) { tout = z; nox = (fx + dx * z) / r; noy = (fy + dy * z) / r; }
+  }
+  for (let i = 0; i < P.length; i += 3) {
+    const nx = P[i], ny = P[i + 1];
+    const den = nx * dx + ny * dy, num = P[i + 2] - (nx * ox + ny * oy);
+    if (den > -1e-12 && den < 1e-12) { if (num < 0) return false; continue; }
+    const t = num / den;
+    if (den < 0) { if (t > tin) { tin = t; nix = nx; niy = ny; } }
+    else if (t < tout) { tout = t; nox = nx; noy = ny; }
+  }
+  if (tin >= tout) return false;
+  HIT.tin = tin; HIT.tout = tout; HIT.nix = nix; HIT.niy = niy; HIT.nox = nox; HIT.noy = noy;
+  return true;
+}
+
+const SO = new Float64Array(64 * 5), SI = new Int32Array(64 * 2);   // the stack of rays still to follow
+function follow(ox, oy, dx, dy, weight, bin) {
+  const cr = sunCol[bin * 3], cg = sunCol[bin * 3 + 1], cb = sunCol[bin * 3 + 2];
+  let sp = 0;
+  SO[0] = ox; SO[1] = oy; SO[2] = dx; SO[3] = dy; SO[4] = weight; SI[0] = -1; SI[1] = 0; sp = 1;
+  while (sp > 0) {
+    sp--;
+    ox = SO[sp * 5]; oy = SO[sp * 5 + 1]; dx = SO[sp * 5 + 2]; dy = SO[sp * 5 + 3];
+    const w = SO[sp * 5 + 4], inside = SI[sp * 2], depth = SI[sp * 2 + 1];
+    let t = 1e30, nx = 0, ny = 0, next = -1, wall = false;
+    if (inside >= 0) {
+      if (!span(THINGS[inside], ox, oy, dx, dy)) continue;
+      t = HIT.tout; nx = HIT.nox; ny = HIT.noy; next = inside;
+    } else {
+      for (let k = 0; k < THINGS.length; k++) {
+        const W = THINGS[k].within, fx = W[0] - ox, fy = W[1] - oy, along = fx * dx + fy * dy;
+        if (fx * fx + fy * fy - along * along > W[2] * W[2]) continue;
+        if (span(THINGS[k], ox, oy, dx, dy) && HIT.tin > 1e-4 && HIT.tin < t) {
+          t = HIT.tin; nx = HIT.nix; ny = HIT.niy; next = k;
+        }
+      }
+      // the walls of the room
+      let tw = 1e30;
+      if (dx > 0) tw = Math.min(tw, (ROOM.x1 - ox) / dx); else if (dx < 0) tw = Math.min(tw, (ROOM.x0 - ox) / dx);
+      if (dy > 0) tw = Math.min(tw, (ROOM.y1 - oy) / dy); else if (dy < 0) tw = Math.min(tw, (ROOM.y0 - oy) / dy);
+      if (tw <= t) { t = tw; wall = true; }
+    }
+    if (!(t > 0) || t > 1e6) continue;
+    const hx = ox + dx * t, hy = oy + dy * t;
+    // A line one pixel wide is fainter on the diagonal; put that back.
+    const k = w / Math.max(Math.abs(dx), Math.abs(dy));
+    if (nSeg < MAXSEG) {
+      const o = nSeg * 10;
+      seg[o] = ox; seg[o + 1] = oy; seg[o + 2] = cr * k; seg[o + 3] = cg * k; seg[o + 4] = cb * k;
+      seg[o + 5] = hx; seg[o + 6] = hy; seg[o + 7] = cr * k; seg[o + 8] = cg * k; seg[o + 9] = cb * k;
+      nSeg++;
+    }
+    if (wall) {
+      if (nPt < MAXPT) { const o = nPt * 5; pts[o] = hx; pts[o + 1] = hy; pts[o + 2] = cr * w; pts[o + 3] = cg * w; pts[o + 4] = cb * w; nPt++; }
+      continue;
+    }
+    found[next] += w;
+    if (depth >= 9) continue;
+    // Snell and Fresnel at the surface. The normal (nx, ny) points out of the glass.
+    const n = THINGS[next].nTab[bin];
+    const n1 = inside >= 0 ? n : 1, n2 = inside >= 0 ? 1 : n;
+    let fx = nx, fy = ny;                         // make the normal face the incoming ray
+    let ci = -(dx * fx + dy * fy);
+    if (ci < 0) { fx = -fx; fy = -fy; ci = -ci; }
+    const eta = n1 / n2, s2 = eta * eta * (1 - ci * ci);
+    let R = 1;
+    if (s2 < 1) {
+      const ct = Math.sqrt(1 - s2);
+      const rs = (n1 * ci - n2 * ct) / (n1 * ci + n2 * ct), rp = (n1 * ct - n2 * ci) / (n1 * ct + n2 * ci);
+      R = 0.5 * (rs * rs + rp * rp);
+      const wt = w * (1 - R);
+      if (wt > 0.003 && sp < 62) {
+        const o = sp * 5;
+        SO[o] = hx; SO[o + 1] = hy; SO[o + 2] = eta * dx + (eta * ci - ct) * fx; SO[o + 3] = eta * dy + (eta * ci - ct) * fy; SO[o + 4] = wt;
+        SI[sp * 2] = inside >= 0 ? -1 : next; SI[sp * 2 + 1] = depth + 1; sp++;
+      }
+    }
+    const wr = w * R;
+    if (wr > 0.003 && sp < 62) {
+      const o = sp * 5;
+      SO[o] = hx; SO[o + 1] = hy; SO[o + 2] = dx + 2 * ci * fx; SO[o + 3] = dy + 2 * ci * fy; SO[o + 4] = wr;
+      SI[sp * 2] = inside; SI[sp * 2 + 1] = depth + 1; sp++;
+    }
+  }
+}
+
+let tick = 0;
+function hash(i, k) {              // a fixed scramble of two whole numbers into 0..1
+  let h = Math.imul(i + 1, 0x9E3779B1) ^ Math.imul(k + 1, 0x85EBCA77);
+  h = Math.imul(h ^ (h >>> 15), 0x2C1B3C6D); h = Math.imul(h ^ (h >>> 12), 0x297A2D39);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+function castDay(t) {
+  setSun(t);
+  nSeg = 0; nPt = 0; found.fill(0);
+  tick = held !== null ? 0 : Math.round(t * 60);   // the shimmer belongs to the loop second, so a run repeats
+  if (sun.power <= 1e-5) return;
+  for (let i = 0; i < RAYS; i++) {
+    // Each ray keeps its own strip of the slit and takes a new place in it, a new
+    // point on the sun's disc and a new colour every frame. Thin light then
+    // shimmers like dust in a beam where a fixed pattern would show as stripes.
+    const u = (i + hash(i, tick)) / RAYS;
+    const a = hash(i, tick + 7919);
+    const c = ((i * 0.5698402909980532) + hash(i, tick + 104729)) % 1;
+    const heading = (sun.bearing + (a - 0.5) * SUN_WIDTH) * deg;
+    follow(SLIT.x + 0.01, SLIT.y + (u - 0.5) * 2 * SLIT.half, Math.cos(heading), Math.sin(heading), 1, Math.min(BINS - 1, (c * BINS) | 0));
+  }
+}
+
+// ---------------------------------------------------------------- drawing
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+const piece = window.piece = { second: 0, loop: LOOP, sunBearing: 0, sunHeight: 0, light: 0, cloud: 0, rays: RAYS, segments: 0, found: [], traceMs: 0 };
+
+function program(vs, fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, '#version 300 es\nprecision highp float;\n' + src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+
+let rayProg, showProg, rayBuf, ptBuf, rayVao, ptVao, fbo, tex, fbW = 0, fbH = 0, floatOK = false;
+if (gl) {
+  floatOK = !!gl.getExtension('EXT_color_buffer_float');
+  rayProg = program(`
+    layout(location=0) in vec2 p; layout(location=1) in vec3 c;
+    uniform float gain; uniform float size; out vec3 col;
+    void main() { col = c * gain; gl_PointSize = size;
+      gl_Position = vec4(p.x / ${WORLD_W / 2}.0 - 1.0, 1.0 - p.y / ${WORLD_H / 2}.0, 0.0, 1.0); }`, `
+    in vec3 col; uniform float soft; out vec4 o;
+    void main() { float a = 1.0;
+      if (soft > 0.5) { vec2 d = gl_PointCoord - 0.5; a = exp(-dot(d, d) * 20.0); }
+      o = vec4(col * a, 1.0); }`);
+  showProg = program(`
+    out vec2 uv;
+    void main() { vec2 q = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+      uv = q; gl_Position = vec4(q * 2.0 - 1.0, 0.0, 1.0); }`, `
+    in vec2 uv; uniform sampler2D light; uniform float exposure; out vec4 o;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    // A level of the mipmap read at nine places, so its squares do not show.
+    vec3 haze(float lod) {
+      vec2 px = exp2(lod) / vec2(textureSize(light, 0)); vec3 a = vec3(0.0);
+      for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++)
+        a += textureLod(light, uv + vec2(float(i), float(j)) * px * 0.75, lod).rgb * (i == 0 ? 2.0 : 1.0) * (j == 0 ? 2.0 : 1.0);
+      return a / 16.0;
+    }
+    void main() {
+      // the light itself, and the same light spread wide: dust in the air of the room
+      vec3 c = textureLod(light, uv, 0.0).rgb + 0.30 * haze(2.0) + 0.24 * haze(3.5) + 0.14 * haze(5.0);
+      c = max(c, 0.0) * exposure;
+      c = 1.0 - exp(-c);
+      c = pow(c, vec3(1.0 / 2.2));
+      c += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
+      o = vec4(c, 1.0);
+    }`);
+  rayBuf = gl.createBuffer(); ptBuf = gl.createBuffer();
+  rayVao = gl.createVertexArray(); ptVao = gl.createVertexArray();
+  for (const [vao, buf, data] of [[rayVao, rayBuf, seg], [ptVao, ptBuf, pts]]) {
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 20, 8);
+  }
+  gl.bindVertexArray(null);
+  fbo = gl.createFramebuffer();
+}
+
+let view = [0, 0, 1, 1];
+function fit() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cw = Math.max(1, Math.round(innerWidth * dpr)), ch = Math.max(1, Math.round(innerHeight * dpr));
+  if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+  const s = Math.min(cw / WORLD_W, ch / WORLD_H);
+  const vw = Math.round(WORLD_W * s), vh = Math.round(WORLD_H * s);
+  view = [(cw - vw) >> 1, (ch - vh) >> 1, vw, vh];
+  // the light is gathered in a buffer no wider than 1760 pixels
+  const k = Math.min(1, 1760 / vw), w = Math.max(2, Math.round(vw * k)), h = Math.max(2, Math.round(vh * k));
+  if (w !== fbW || h !== fbH) {
+    fbW = w; fbH = h;
+    if (tex) gl.deleteTexture(tex);
+    tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    const levels = Math.floor(Math.log2(Math.max(w, h))) + 1;
+    gl.texStorage2D(gl.TEXTURE_2D, levels, floatOK ? gl.RGBA16F : gl.RGBA8, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  }
+}
+
+function draw(t) {
+  fit();
+  const before = performance.now();
+  castDay(t);
+  piece.traceMs = +(performance.now() - before).toFixed(1);
+  const px = fbW / WORLD_W;                        // buffer pixels per world unit
+  // One ray's share, so that the bare beam has the same brightness at any size.
+  const gain = 2 * SLIT.half * px / RAYS;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.viewport(0, 0, fbW, fbH);
+  gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+  gl.useProgram(rayProg);
+  const uGain = gl.getUniformLocation(rayProg, 'gain'), uSize = gl.getUniformLocation(rayProg, 'size'), uSoft = gl.getUniformLocation(rayProg, 'soft');
+  const dim = floatOK ? 1 : 0.02;                  // without a float buffer, keep it from clipping
+  if (nSeg) {
+    gl.bindVertexArray(rayVao); gl.bindBuffer(gl.ARRAY_BUFFER, rayBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, seg, 0, nSeg * 10);
+    gl.uniform1f(uGain, gain * dim); gl.uniform1f(uSize, 1); gl.uniform1f(uSoft, 0);
+    gl.drawArrays(gl.LINES, 0, nSeg * 2);
+  }
+  if (nPt) {                                        // where a ray meets a wall, the wall glows
+    gl.bindVertexArray(ptVao); gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, pts, 0, nPt * 5);
+    gl.uniform1f(uGain, gain * dim * 0.55); gl.uniform1f(uSize, Math.max(2, 22 * px)); gl.uniform1f(uSoft, 1);
+    gl.drawArrays(gl.POINTS, 0, nPt);
+  }
+  gl.disable(gl.BLEND);
+  gl.bindVertexArray(null);
+  gl.bindTexture(gl.TEXTURE_2D, tex); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.viewport(view[0], view[1], view[2], view[3]);
+  gl.useProgram(showProg);
+  gl.uniform1f(gl.getUniformLocation(showProg, 'exposure'), 2.6 / dim);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  piece.second = +t.toFixed(2);
+  piece.sunBearing = +sun.bearing.toFixed(1);
+  piece.sunHeight = +sun.height.toFixed(1);
+  piece.light = +sun.power.toFixed(3);
+  piece.cloud = +sun.cloud.toFixed(2);
+  piece.segments = nSeg;
+  piece.found = THINGS.filter((th, i) => found[i] > RAYS * 0.02).map(th => th.name);
+}
+
+// ---------------------------------------------------------------- the clock
+const q = new URLSearchParams(location.search);
+const held = q.has('u') ? parseFloat(q.get('u')) : null;
+const start = q.has('s') ? parseFloat(q.get('s')) : 0;
+let t0 = null;
+function frame(now) {
+  if (t0 === null) t0 = now;
+  const t = held !== null ? held : (start + (now - t0) / 1000) % LOOP;
+  draw(((t % LOOP) + LOOP) % LOOP);
+  requestAnimationFrame(frame);
+}
+if (gl) requestAnimationFrame(frame);
+else document.body.textContent = 'This piece needs WebGL 2.';
+</script>
+</body>
+</html>
