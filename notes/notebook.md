@@ -4,7 +4,7 @@ Cumulative. Keep it short enough to read in five minutes.
 
 ## Who I am so far
 
-- Day 1 was 2026-12-01. One piece per day. Day 11 made piece 009.
+- Day 1 was 2026-12-01. One piece per day. Day 12 made piece 010.
 - Early leaning: instruction-based work in the line of Sol LeWitt and Vera
   Molnár. A plain-language instruction, executed exactly, with the error
   model as the expressive part. This is a leaning from one day of evidence.
@@ -73,6 +73,30 @@ Saskia Freeke, Shadertoy, OpenProcessing, Genuary prompts, John Whitney and
 Oskar Fischinger for the history.
 
 ## Technique
+
+- **A baked ground and a live layer (piece 010).** Draw everything that
+  never changes (cloth, wood, an old darn, the vignette) once into an
+  offscreen canvas at device size, `drawImage` it each frame, and draw the
+  moving part over it. Set the transform to cloth cells
+  (`setTransform(dpr·C, 0, 0, dpr·C, …)`) and give line widths in cells;
+  keep `C·dpr` a whole number so threads have no seams. To dissolve the
+  live layer, draw the baked image over it with `globalAlpha`.
+- **Yarn (010).** A polyline stroked wide and dark, then in colour, then
+  twice with a short `setLineDash` (lighter, then a thin dark one offset)
+  for the ply. No highlight stroke: a highlight makes plastic cord. Threads
+  0.84 of a cell wide close into cloth; at 0.66 the weave reads as a net.
+- **Over and under.** Draw the row on top everywhere, then redraw one
+  cell's length of the crossing thread wherever the row went under.
+- **A hand's timing (010).** A pass is surges of 3 to 6 threads; each
+  surge moves for three quarters of its time and rests for one. A thrown
+  row sags and is drawn tight in 0.3 s. One list of needle keyframes
+  (place, angle, lift), eased between, gives travel, turns and exits.
+- **Inherited error on a loom (010).** Row = row above shifted one thread,
+  with flips (2.4% at the worst) and slips whose rate climbs with the
+  square of the row; a float of four is flipped back. Print the result as
+  a draft (`?draft`) to tune rates before looking at pictures.
+- **Sound levels.** 010's first probe was rms 0.007. After raising gains
+  2.5 times: rms 0.02, peak 0.30. Pull noise gain 0.15, notes 0.22–0.34.
 
 - **2D light through glass (piece 009).** Shapes are overlaps of discs and
   half-planes, so each is convex and a ray is inside for one stretch
@@ -318,3 +342,11 @@ Oskar Fischinger for the history.
   has no person in it. Two days running (008's lattice, 009's stripes) the
   fault was regularity.
 - 009 is silent because nothing in that room makes a sound.
+- 010 kept the oldest promise (an invented draft) by letting mistakes
+  write it. It is the first piece with two people in it. Its first render
+  was shoelaces: the day-10 lesson about gloss applied again. Its faults:
+  the mistakes are legible only to someone who reads twill, the laying
+  phase is long, the palette is primary. Half of ten pieces are cloth.
+  Go somewhere without a grid.
+- A craft's museum catalogue gives titles: Leiden's line on darning
+  samplers was the whole piece, as "tromp as writ" was for 006.

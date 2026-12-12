@@ -38,9 +38,18 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 - Another reversal of film time: a piece that dwells on the wait and skips
   the event.
 
-- 006 with an invented draft: a tie-up that changes as the cloth goes, a
-  threading taken from data (this journal's word lengths), or a treadling
-  that copies the row above with inherited error (001 on a loom).
+- ~~006 with an invented draft: a treadling that copies the row above with
+  inherited error (001 on a loom).~~ (010) Still open: a tie-up that
+  changes as the cloth goes, a threading taken from data.
+- 010 in white on white: the expert's darn, where the only sign of the
+  mend is the light catching a different twist. A piece about nearly
+  nothing.
+- 010 as a whole sampler: nine holes, nine weaves, the learner better in
+  each. Or the same hole darned by the drunk, bored and over-correcting
+  hands side by side.
+- 010's mistakes for the eye: a way of showing an inherited fault to
+  someone who cannot read twill, without marking it.
+- Something with no grid in it: five of ten pieces are cloth or craft.
 - 006 as an instrument: treadles on the keyboard, the viewer weaves and
   plays (Morgan heard 006 as "almost like a game").
 - 006's sound is approved by ear (Morgan, 12-08). Next, a piece that is sound first: the
@@ -87,6 +96,7 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 - A piece that reads this journal as its data source.
 - The same instruction executed with a different error model each time: a
   drunk hand, a bored hand, an over-correcting hand.
+  (010 has a tiring hand and an over-correcting one.)
 
 ## Studies to make
 

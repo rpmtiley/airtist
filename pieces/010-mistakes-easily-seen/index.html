@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>010 — So That Any Mistakes Can Easily Be Seen</title>
+<style>
+  html, body { margin: 0; height: 100%; background: oklch(0.86 0.035 85); overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// 010 — So That Any Mistakes Can Easily Be Seen.  2026-12-12.  Seed 10.
+//
+// A darn. A twill cloth has worn through over a wooden darning mushroom.
+// A needle lays blue threads down across the hole, then weaves red ones
+// through them. The weaver has one rule for the red rows:
+//
+//     do what the row above did, one thread along.
+//
+// Followed exactly, the rule continues the cloth's own twill across the
+// hole. It is not followed exactly. A wrong thread picked up (a flip) or a
+// miscount (a slip) is copied by every row after it, because every row
+// copies the row above. A float of more than three threads is caught and
+// put right, and the correction is copied too.
+//
+// Everything is a function of the loop second. Click or press a key for
+// sound. ?s=40 enters at second 40, ?u=40 holds it, ?probe=20 (with ?s=)
+// draws twenty seconds of the sound.
+
+const SEED = 10;
+
+// ------------------------------------------------------------------ helpers
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const easeIO = x => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+const mod = (a, n) => ((a % n) + n) % n;
+const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + SEED * 17.3) * 43758.5453; return s - Math.floor(s); };
+const css = (c, dL = 0, a = 1) => `oklch(${(c[0] + dL).toFixed(3)} ${c[1]} ${c[2]} / ${a})`;
+
+const WARP = [0.89, 0.035, 85], WEFT = [0.835, 0.042, 78];        // the cloth: undyed, weft a shade darker
+const INDIGO = [0.41, 0.105, 262], VERMILION = [0.61, 0.165, 33];   // the learner's two colours
+const WHITE1 = [0.935, 0.012, 90], WHITE2 = [0.915, 0.016, 88];   // the old darn: white on white
+const INK = [0.24, 0.02, 60];
+
+// the cloth is a 2/2 twill: this end is on top in this pick
+const warpUp = (r, c) => mod(c - r, 4) < 2;
+
+// -------------------------------------------------------------------- darns
+// A darn is a block of W threads by M rows, placed at (c0, r0) in cloth
+// cells, over a hole of radius RX by RY with a wobbling edge.
+function makeDarn(o) {
+  const D = { ...o }, rnd = mulberry32(o.seed), { W, M } = o;
+  const wob = th => 1 + 0.07 * Math.sin(2 * th + 1.0 + o.rot) + 0.05 * Math.sin(3 * th + 2.1) + 0.03 * Math.sin(5 * th + 0.5);
+  D.f = (r, c) => {                              // below 1 the cloth is gone
+    const dx = (c + 0.5 - (o.c0 + W / 2)) / o.RX, dy = (r + 0.5 - (o.r0 + M / 2)) / o.RY;
+    return Math.hypot(dx, dy) / wob(Math.atan2(dy, dx));
+  };
+  D.gone = Array.from({ length: M }, (_, i) => Array.from({ length: W }, (_, j) => D.f(o.r0 + i, o.c0 + j) < 1));
+  const R = (o.RX + o.RY) / 2, lim = () => 1 + (o.margin[0] + rnd() * o.margin[1]) / R;
+  const wander = () => { const a = [0.05 + 0.08 * rnd(), rnd() * 6.3, 0.03 + 0.04 * rnd(), rnd() * 6.3, (rnd() - 0.5) * 0.2 * o.hand];
+    return x => o.hand * (a[0] * Math.sin(x * 0.33 + a[1]) + a[2] * Math.sin(x * 0.8 + a[3])) + a[4]; };
+  // each thread runs a few stitches past the hole into sound cloth, and
+  // no two stop in the same place, so the strain is spread
+  D.laid = []; D.weft = [];
+  for (let j = 0; j < W; j++) { const la = lim(), lb = lim(); let lo = 1e9, hi = -1;
+    for (let i = 0; i < M; i++) if (D.f(o.r0 + i, o.c0 + j) < (i < M / 2 ? la : lb)) { lo = Math.min(lo, i); hi = Math.max(hi, i + 1); }
+    D.laid.push(hi < 0 ? null : { lo, hi, w: wander() }); }
+  for (let i = 0; i < M; i++) { const la = lim(), lb = lim(); let lo = 1e9, hi = -1;
+    for (let j = 0; j < W; j++) if (D.f(o.r0 + i, o.c0 + j) < (j < W / 2 ? la : lb)) { lo = Math.min(lo, j); hi = Math.max(hi, j + 1); }
+    D.weft.push(hi < 0 ? null : { lo, hi, w: wander() }); }
+
+  // the rule, and the mistakes. over[i][j]: the red row i passes over blue thread j.
+  D.over = []; D.mistakes = [];
+  D.over.push(Array.from({ length: W }, (_, j) => !warpUp(o.r0, o.c0 + j)));
+  for (let i = 1; i < M; i++) {
+    const prev = D.over[i - 1], row = prev.map((_, j) => prev[mod(j - 1, W)]);
+    const seen = j => D.weft[i] && j >= D.weft[i].lo && j < D.weft[i].hi && D.gone[i][j];
+    const tired = (i / M) * (i / M);            // the hand tires: more goes wrong lower down
+    if (rnd() < o.slip * (0.3 + 1.7 * tired)) {                        // a miscount: the rest of the row is one thread out
+      const s = 5 + Math.floor(rnd() * (W - 10)), d = rnd() < 0.5 ? 1 : -1;
+      for (let j = s; j < W; j++) row[j] = prev[mod(j - 1 - d, W)];
+      if (seen(s)) D.mistakes.push({ i, j: s, kind: 'slip' });
+    } else { rnd(); rnd(); }
+    for (let j = 0; j < W; j++) if (rnd() < o.flip * (0.2 + 2.4 * tired)) { row[j] = !row[j]; if (seen(j)) D.mistakes.push({ i, j, kind: 'flip' }); }
+    for (let j = 1, run = 1; j < W; j++) {       // a float of four is noticed and put right
+      run = row[j] === row[j - 1] ? run + 1 : 1;
+      if (run > 3) { row[j] = !row[j]; run = 1; if (seen(j)) D.mistakes.push({ i, j, kind: 'mend' }); }
+    }
+    D.over.push(row);
+  }
+  return D;
+}
+
+const NEW = makeDarn({ seed: SEED, c0: 0, r0: 0, W: 28, M: 26, RX: 9.6, RY: 8.6, rot: 0, margin: [1.6, 1.7], hand: 1, flip: 0.034, slip: 0.17,
+                       laidCol: INDIGO, weftCol: VERMILION, yarn: 0.84, edge: -0.13 });
+// someone mended this cloth before, well: white on white, no mistakes
+const OLD = makeDarn({ seed: SEED + 3, c0: -22, r0: -1, W: 12, M: 12, RX: 3.5, RY: 3.1, rot: 2, margin: [1.4, 1.2], hand: 0.35, flip: 0, slip: 0,
+                       laidCol: WHITE1, weftCol: WHITE2, yarn: 0.84, edge: -0.075 });
+const DARNS = [NEW, OLD];
+
+// where things are, in cloth cells
+const laidPt = (D, j, r) => [D.c0 + j + 0.5 + D.laid[j].w(r), D.r0 + r];
+const weftPt = (D, i, c, sag) => [D.c0 + c, D.r0 + i + 0.5 + D.weft[i].w(c) + sag * (0.42 + 0.13 * Math.sin(c * 1.3 + i))];
+
+// ------------------------------------------------------------------ the hand
+// The work in order: every blue thread, then every red row. A pass is made
+// in surges of a few threads, as a needle is loaded and pulled through.
+const trnd = mulberry32(SEED + 1);
+const PASSES = [], KEYS = [], EVENTS = [];
+function buildPass(kind, idx, lo, hi, dir, T, speed) {
+  const surges = []; let a = dir > 0 ? lo : hi, t = T; const end = dir > 0 ? hi : lo;
+  while (a !== end) {
+    const n = 3 + Math.floor(trnd() * 4); let b = dir > 0 ? Math.min(end, a + n) : Math.max(end, a - n);
+    if (Math.abs(end - b) < 2) b = end;
+    const d = 0.16 + Math.abs(b - a) * speed * (0.8 + 0.4 * trnd());
+    surges.push({ t0: t, t1: t + d, a, b }); t += d; a = b;
+  }
+  return { kind, idx, lo, hi, dir, t0: T, t1: t, surges, bulge: 0.4 + 0.45 * trnd() };
+}
+const param = (p, t) => {                        // how far along its thread a pass has got
+  if (t <= p.t0) return p.dir > 0 ? p.lo : p.hi;
+  for (const s of p.surges) if (t < s.t1) return s.a + (s.b - s.a) * easeIO(clamp((t - s.t0) / (0.75 * (s.t1 - s.t0))));
+  return p.dir > 0 ? p.hi : p.lo;
+};
+const passPt = (p, x, sag = 0) => p.kind === 'laid' ? laidPt(NEW, p.idx, x) : weftPt(NEW, p.idx, x, sag);
+const panOf = x => clamp((x - NEW.W / 2) / NEW.W * 1.7, -0.8, 0.8);
+
+let T_LAID, T_CHANGE, T_WEFT, T_DONE, LOOP;
+{ let T = 3.4, dir = 1, first = true;
+  const key = (t, pt, a, extra = {}) => KEYS.push({ t, x: pt[0], y: pt[1], a, lift: 0, ...extra });
+  const run = (p, ang) => {
+    p.surges.forEach((s, k) => {
+      key(s.t0, passPt(p, s.a), ang, { turn: k === 0 && !first });
+      key(s.t0 + 0.75 * (s.t1 - s.t0), passPt(p, s.b), ang);
+      EVENTS.push({ t: s.t0, kind: 'pull', dur: 0.75 * (s.t1 - s.t0), pan: panOf(passPt(p, (s.a + s.b) / 2)[0]), n: EVENTS.length });
+    });
+    first = false; PASSES.push(p);
+  };
+  const pause = () => trnd() < 0.13 ? 0.5 + 0.8 * trnd() : 0;   // the hand stops to look
+  T_LAID = T;
+  key(1.4, [NEW.W * 0.5 + 9, -22], 2.2, { lift: 1 });
+  NEW.laid.forEach((th, j) => { if (!th) return;
+    const p = buildPass('laid', j, th.lo, th.hi, dir, T, 0.027);
+    run(p, dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+    EVENTS.push({ t: p.t1 - 0.04, kind: 'note', f: dir > 0 ? 196 : 220, amp: 0.22, len: 0.2, pan: panOf(NEW.c0 + j) });
+    T = p.t1 + 0.26 + pause(); dir = -dir; });
+  EVENTS.push({ t: T + 0.3, kind: 'snip', pan: 0.5 });
+  NEW.cut1 = T + 0.35;
+  key(T + 0.5, [KEYS.at(-1).x, KEYS.at(-1).y], KEYS.at(-1).a);
+  key(T + 2.0, [NEW.W + 6, -22], -0.9, { lift: 1 });
+  T_CHANGE = T + 2.1;
+  key(T + 2.3, [-8, -22], 0.9, { lift: 1 });
+  T += 4.0; T_WEFT = T; dir = 1; first = true;
+  NEW.weft.forEach((th, i) => { if (!th) return;
+    const p = buildPass('weft', i, th.lo, th.hi, dir, T, 0.043);
+    run(p, dir > 0 ? 0 : Math.PI);
+    p.taut0 = p.t1 + 0.04; p.taut1 = p.taut0 + 0.3;
+    EVENTS.push({ t: p.taut0 + 0.12, kind: 'note', f: i % 2 ? 146.83 : 130.81, amp: 0.34, len: 0.3, pan: 0 });
+    for (const m of NEW.mistakes) if (m.i === i) {         // a mistake sounds as the needle makes it
+      const s = p.surges.find(s => (m.j + 0.5 - s.a) * (m.j + 0.5 - s.b) <= 0) ?? p.surges[0];
+      m.t = s.t0 + 0.75 * (s.t1 - s.t0) * clamp((m.j + 0.5 - s.a) / (s.b - s.a));
+      EVENTS.push({ t: m.t, kind: 'note', f: m.kind === 'flip' ? 523.25 : m.kind === 'slip' ? 587.33 : 392, amp: 0.15, len: 0.16, pan: panOf(NEW.c0 + m.j) });
+    }
+    T = p.t1 + 0.46 + pause(); dir = -dir; });
+  EVENTS.push({ t: T + 0.4, kind: 'snip', pan: -0.3 });
+  NEW.cut2 = T + 0.45;
+  key(T + 0.6, [KEYS.at(-1).x, KEYS.at(-1).y], KEYS.at(-1).a);
+  key(T + 2.4, [KEYS.at(-1).x - 6, NEW.M + 24], 1.9, { lift: 1 });
+  T_DONE = T + 2.4; LOOP = T_DONE + 16;
+  NEW.mistakes.sort((a, b) => a.t - b.t);
+  EVENTS.sort((a, b) => a.t - b.t);
+}
+const FADE0 = () => LOOP - 3.5;
+
+// -------------------------------------------------------------------- sound
+// The three instruments are 006's, played softer: a breath of noise for the
+// thread pulled through, a struck bar when a pass is drawn tight, and a
+// small high bar at the moment of a mistake.
+const noiseOf = new WeakMap();
+function noise(ac) {
+  if (!noiseOf.has(ac)) {
+    const r = mulberry32(SEED + 2), b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1;
+    noiseOf.set(ac, b);
+  }
+  return noiseOf.get(ac);
+}
+function voice(ac, out, ev, when) {
+  const pan = ac.createStereoPanner(); pan.pan.value = ev.pan ?? 0; pan.connect(out);
+  if (ev.kind === 'pull') {
+    const a = when, b = when + ev.dur, s = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noise(ac); s.loop = true; bp.type = 'bandpass'; bp.Q.value = 1.4;
+    bp.frequency.setValueAtTime(1700, a); bp.frequency.linearRampToValueAtTime(2700, b);
+    g.gain.setValueAtTime(0.0001, a); g.gain.linearRampToValueAtTime(0.15, a + ev.dur * 0.55); g.gain.linearRampToValueAtTime(0.0001, b);
+    s.connect(bp).connect(g).connect(pan); s.start(a, (ev.n * 0.137) % 0.9); s.stop(b + 0.01);
+  } else if (ev.kind === 'note') {
+    for (const [mul, amp, len] of [[1, ev.amp, ev.len], [3.98, ev.amp * 0.2, ev.len * 0.27]]) {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = ev.f * mul;
+      g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(amp, when + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, when + len);
+      o.connect(g).connect(pan); o.start(when); o.stop(when + len + 0.02);
+    }
+  } else if (ev.kind === 'snip') {
+    for (const dt of [0, 0.085]) {
+      const s = ac.createBufferSource(), hp = ac.createBiquadFilter(), g = ac.createGain();
+      s.buffer = noise(ac); hp.type = 'highpass'; hp.frequency.value = 3200;
+      g.gain.setValueAtTime(0.3, when + dt); g.gain.exponentialRampToValueAtTime(0.0001, when + dt + 0.035);
+      s.connect(hp).connect(g).connect(pan); s.start(when + dt, 0.2 + dt); s.stop(when + dt + 0.05);
+    }
+  }
+}
+function master(ac) {
+  const g = ac.createGain(), comp = ac.createDynamicsCompressor();
+  g.gain.value = 0.8; g.connect(comp).connect(ac.destination);
+  return g;
+}
+
+// ------------------------------------------------------------------- canvas
+const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
+let VW = 0, VH = 0, DPR = 1, C = 20, OX = 0, OY = 0, COLS = 0, ROWS = 0, base = null;
+function fit() {
+  DPR = window.devicePixelRatio || 1;
+  VW = window.innerWidth; VH = window.innerHeight;
+  canvas.width = Math.round(VW * DPR); canvas.height = Math.round(VH * DPR);
+  C = Math.max(4, Math.floor(Math.min(VH / 35, VW / 34) * DPR)) / DPR;     // a whole number of device pixels per thread
+  COLS = Math.ceil(VW / C); ROWS = Math.ceil(VH / C);
+  OX = Math.round(Math.max(COLS * 0.57 - NEW.W / 2, COLS - NEW.W - 3 > 0 ? 3 : (COLS - NEW.W) / 2)); OY = Math.round((VH / C - NEW.M) / 2);
+  bake();
+}
+const cells = g => g.setTransform(DPR * C, 0, 0, DPR * C, DPR * C * OX, DPR * C * OY);   // draw in cloth cells from here on
+
+// a thread: runs of points, stroked three times
+function yarn(g, runs, col, w, cap = 'round', edge = -0.13) {
+  g.lineCap = cap; g.lineJoin = 'round';
+  const path = () => { g.beginPath(); for (const r of runs) { g.moveTo(r[0], r[1]); for (let k = 2; k < r.length; k += 2) g.lineTo(r[k], r[k + 1]); if (r.length === 2) g.lineTo(r[0] + 0.001, r[1]); } };
+  path(); g.strokeStyle = css(col, edge, 0.85); g.lineWidth = w * 1.12; g.stroke();
+  g.strokeStyle = css(col); g.lineWidth = w * 0.94; g.stroke();
+  g.lineCap = 'butt'; g.setLineDash([0.09, 0.13]);                 // the ply of the yarn
+  g.strokeStyle = css(col, 0.06, 0.3); g.lineWidth = w * 0.62; g.stroke();
+  g.strokeStyle = css(col, edge * 0.6, 0.2); g.lineWidth = w * 0.2; g.lineDashOffset = 0.11; g.stroke();
+  g.setLineDash([]); g.lineDashOffset = 0;
+}
+// the part of a thread from a to b that shows. Over the hole it lies bare;
+// in sound cloth it is a running stitch, up for one thread and down for one.
+function runsOf(D, kind, k, a, b, sag = 0) {
+  const runs = []; let cur = null;
+  for (let x = a; ; x = Math.min(b, x + 0.125)) {
+    const cell = Math.min(Math.floor(x), (kind === 'laid' ? D.laid[k].hi : D.weft[k].hi) - 1), fr = x - cell;
+    const gone = kind === 'laid' ? D.gone[cell][k] : D.gone[k][cell];
+    const show = gone || (((cell + k) & 1) === (kind === 'laid' ? 0 : 1) && fr > 0.1 && fr < 0.9);
+    if (show) { if (!cur) runs.push(cur = []); const p = kind === 'laid' ? laidPt(D, k, x) : weftPt(D, k, x, sag); cur.push(p[0], p[1]); } else cur = null;
+    if (x >= b) break;
+  }
+  return runs;
+}
+function drawDarn(g, D, t, passes) {
+  const done = passes === null;                  // the old darn is simply there
+  // blue threads
+  const laidTo = j => done ? [D.laid[j].lo, D.laid[j].hi] : null;
+  const runs = [], loops = [];
+  const loop = (p, q, sag) => {                  // the small loop left at each turn
+    const A = passPt2(D, p, p.dir > 0 ? p.hi : p.lo), B = passPt2(D, q, q.dir > 0 ? q.lo : q.hi);
+    const fr = done ? 1 : clamp((t - p.t1) / (q.t0 - p.t1)); if (fr <= 0) return null;
+    const ox = p.kind === 'laid' ? 0 : p.dir * p.bulge, oy = p.kind === 'laid' ? p.dir * p.bulge : 0;
+    const mx = (A[0] + B[0]) / 2 + ox * 2, my = (A[1] + B[1]) / 2 + oy * 2, r = [];
+    for (let u = 0; u <= fr + 1e-6; u += 0.125) r.push((1 - u) * (1 - u) * A[0] + 2 * u * (1 - u) * mx + u * u * B[0], (1 - u) * (1 - u) * A[1] + 2 * u * (1 - u) * my + u * u * B[1]);
+    return r;
+  };
+  const LP = passes ? passes.filter(p => p.kind === 'laid') : D.donePasses.filter(p => p.kind === 'laid');
+  const WP = passes ? passes.filter(p => p.kind === 'weft') : D.donePasses.filter(p => p.kind === 'weft');
+  LP.forEach((p, n) => {
+    if (!done && t <= p.t0) return;
+    const x = done ? (p.dir > 0 ? p.hi : p.lo) : param(p, t);
+    runs.push(...runsOf(D, 'laid', p.idx, Math.min(x, p.dir > 0 ? p.lo : p.hi), Math.max(x, p.dir > 0 ? p.lo : p.hi)));
+    if (n + 1 < LP.length) { const l = loop(p, LP[n + 1]); if (l) loops.push(l); }
+  });
+  if (!done && LP.length && t > LP[0].t0) {      // the tail left at the first stitch, and the cut end
+    const p = LP[0], A = passPt2(D, p, p.lo); runs.push([A[0], A[1], A[0] - 0.25, A[1] - 0.6, A[0] - 0.75, A[1] - 1.0]);
+    const q = LP.at(-1); if (t > D.cut1) { const B = passPt2(D, q, q.dir > 0 ? q.hi : q.lo); runs.push([B[0], B[1], B[0] + 0.3, B[1] + q.dir * 0.55, B[0] + 0.8, B[1] + q.dir * 0.8]); }
+  }
+  if (runs.length) yarn(g, [...runs, ...loops], D.laidCol, D.yarn, 'round', D.edge);
+  // red rows, each followed by the blue threads it went under
+  WP.forEach((p, n) => {
+    if (!done && t <= p.t0) return;
+    const x = done ? (p.dir > 0 ? p.hi : p.lo) : param(p, t), a = Math.min(x, p.dir > 0 ? p.lo : p.hi), b = Math.max(x, p.dir > 0 ? p.lo : p.hi);
+    const sag = done ? 0 : 1 - easeIO(clamp((t - p.taut0) / (p.taut1 - p.taut0)));
+    const rr = runsOf(D, 'weft', p.idx, a, b, sag);
+    if (n + 1 < WP.length) { const l = loop(p, WP[n + 1]); if (l) rr.push(l); }
+    if (n === 0) { const A = weftPt(D, p.idx, p.lo, sag); rr.push([A[0], A[1], A[0] - 0.6, A[1] - 0.3, A[0] - 1.0, A[1] - 0.8]); }
+    if (!done && n === WP.length - 1 && t > D.cut2) { const B = weftPt(D, p.idx, p.dir > 0 ? p.hi : p.lo, 0); rr.push([B[0], B[1], B[0] + p.dir * 0.55, B[1] + 0.3, B[0] + p.dir * 0.8, B[1] + 0.8]); }
+    yarn(g, rr, D.weftCol, D.yarn, 'round', D.edge);
+    const under = [];
+    for (let j = Math.max(p.lo, Math.floor(a)); j < Math.min(p.hi, Math.ceil(b)); j++) {
+      if (!D.gone[p.idx][j] || D.over[p.idx][j] || !D.laid[j] || j + 0.5 < a - 0.4 || j + 0.5 > b + 0.4) continue;
+      const r = [], i = p.idx; for (let y = i - 0.02; y <= i + 1.021; y += 0.13) { const q = laidPt(D, j, clamp(y, D.laid[j].lo, D.laid[j].hi)); r.push(q[0], q[1]); }
+      under.push(r);
+    }
+    if (under.length) yarn(g, under, D.laidCol, D.yarn, 'butt', D.edge);
+  });
+}
+const passPt2 = (D, p, x) => p.kind === 'laid' ? laidPt(D, p.idx, x) : weftPt(D, p.idx, x, 0);
+// the old darn's passes, with nothing to time
+{ let dir = 1; const ps = [];
+  OLD.laid.forEach((th, j) => { if (th) { ps.push({ kind: 'laid', idx: j, lo: th.lo, hi: th.hi, dir, bulge: 0.35 }); dir = -dir; } }); dir = 1;
+  OLD.weft.forEach((th, i) => { if (th) { ps.push({ kind: 'weft', idx: i, lo: th.lo, hi: th.hi, dir, bulge: 0.35 }); dir = -dir; } });
+  OLD.donePasses = ps; }
+
+// the cloth, the wood under it and the old darn are drawn once
+function bake() {
+  base = document.createElement('canvas'); base.width = canvas.width; base.height = canvas.height;
+  const g = base.getContext('2d'); cells(g);
+  const c0 = -OX - 1, c1 = c0 + COLS + 2, r0 = -OY - 1, r1 = r0 + ROWS + 2;
+  // the darning mushroom
+  g.fillStyle = 'oklch(0.56 0.075 62)'; g.fillRect(c0, r0, c1 - c0, r1 - r0);
+  for (let k = 1; k < 60; k++) { g.beginPath(); g.ellipse(21 + 0.6 * Math.sin(k), 31, k * 1.05 + 0.3 * hash(k, 1), k * 0.8 + 0.3 * hash(k, 2), 0.3, 0, 6.3);
+    g.strokeStyle = `oklch(0.42 0.07 55 / ${0.10 + 0.25 * hash(k, 3)})`; g.lineWidth = 0.08 + 0.2 * hash(k, 4); g.stroke(); }
+  // the cloth's edge shades the wood
+  for (const D of DARNS) { g.beginPath();
+    for (let th = 0; th <= 6.3; th += 0.05) { let lo = 0, hi = 2 * Math.max(D.RX, D.RY); const cx = D.c0 + D.W / 2, cy = D.r0 + D.M / 2;
+      for (let n = 0; n < 16; n++) { const m = (lo + hi) / 2; D.f(cy + m * Math.sin(th) - 0.5, cx + m * Math.cos(th) - 0.5) < 1 ? lo = m : hi = m; }
+      g.lineTo(cx + lo * Math.cos(th), cy + lo * Math.sin(th)); }
+    g.closePath(); g.save(); g.filter = `blur(${(0.7 * C * DPR).toFixed(1)}px)`; g.strokeStyle = 'oklch(0.2 0.04 50 / 0.75)'; g.lineWidth = 2.2; g.stroke(); g.restore(); }
+  // every thread of the cloth, thinner where it has worn
+  const fmin = (r, c) => Math.min(NEW.f(r, c), OLD.f(r, c));
+  const strip = (r, c, vertical, wf, col) => {
+    const o = (1 - wf) / 2;
+    g.fillStyle = 'oklch(0.3 0.04 60 / 0.4)'; vertical ? g.fillRect(c + o - 0.04, r, wf + 0.08, 1) : g.fillRect(c, r + o - 0.04, 1, wf + 0.08);
+    g.fillStyle = col; vertical ? g.fillRect(c + o, r - 0.01, wf, 1.02) : g.fillRect(c - 0.01, r + o, 1.02, wf);
+  };
+  for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) {
+    const f = fmin(r, c); if (f < 1) continue;
+    const thin = smooth(1.0, 1.55, f), wear = 1 - thin, n = hash(r, c);
+    const wf = 0.46 + 0.42 * thin + 0.16 * (n - 0.5) * wear;
+    g.fillStyle = `oklch(0.27 0.035 60 / ${(0.2 + 0.55 * thin).toFixed(2)})`; g.fillRect(c, r, 1, 1);
+    const dL = -0.07 * wear + 0.02 * (n - 0.5);
+    const wa = css(WARP, dL + 0.035 * (hash(c, 91) - 0.5)), we = css(WEFT, dL + 0.035 * (hash(r, 57) - 0.5));
+    if (warpUp(r, c)) { strip(r, c, false, wf, we); strip(r, c, true, wf, wa); } else { strip(r, c, true, wf, wa); strip(r, c, false, wf, we); }
+  }
+  // broken ends at the edge of each hole
+  g.lineCap = 'round';
+  for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) {
+    if (fmin(r, c) < 1) continue;
+    for (const [dr, dc] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      if (fmin(r + dr, c + dc) >= 1 || hash(r * 4 + dr, c * 4 + dc) > 0.7) continue;
+      const len = 0.25 + 1.1 * hash(r + dc, c + dr), bend = (hash(c, r + 7 * dr) - 0.5) * 0.9;
+      const x = c + 0.5 + dc * 0.5, y = r + 0.5 + dr * 0.5;
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + dc * len * 0.6 + dr * bend * 0.2, y + dr * len * 0.6 + dc * bend * 0.2, x + dc * len + dr * bend, y + dr * len + dc * bend);
+      g.strokeStyle = 'oklch(0.3 0.04 60 / 0.45)'; g.lineWidth = 0.42; g.stroke();
+      g.strokeStyle = css(dr ? WARP : WEFT, -0.08); g.lineWidth = 0.3; g.stroke();
+    }
+  }
+  drawDarn(g, OLD, 0, null);
+  // lamplight: the corners fall away
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const cx = (OX + NEW.W / 2) * C * DPR, cy = (OY + NEW.M / 2) * C * DPR, rad = Math.hypot(base.width, base.height) * 0.62;
+  const v = g.createRadialGradient(cx, cy, rad * 0.35, cx, cy, rad);
+  v.addColorStop(0, 'oklch(0.3 0.05 60 / 0)'); v.addColorStop(1, 'oklch(0.3 0.05 60 / 0.42)');
+  g.fillStyle = v; g.fillRect(0, 0, base.width, base.height);
+}
+
+function needleAt(t) {
+  if (t <= KEYS[0].t || t >= KEYS.at(-1).t) return null;
+  let lo = 0, hi = KEYS.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; KEYS[m].t <= t ? lo = m : hi = m; }
+  const a = KEYS[lo], b = KEYS[hi], u = easeIO(clamp((t - a.t) / Math.max(1e-6, b.t - a.t)));
+  let da = b.a - a.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+  return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, a: a.a + da * u + 0.04 * Math.sin(t * 2.3),
+           lift: a.lift + (b.lift - a.lift) * u + (b.turn ? 0.55 * Math.sin(Math.PI * u) : 0) };
+}
+function drawNeedle(n, col) {
+  const L = 7 * (1 + 0.05 * n.lift);
+  ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(n.a);
+  // the short end of the thread, doubled back through the eye
+  yarn(ctx, [[0.35, 0, -0.3, 0.12, -1.0, 0.75, -1.5, 1.9, -1.3, 3.0]], col, 0.5);
+  ctx.shadowColor = 'oklch(0.2 0.05 50 / 0.5)'; ctx.shadowBlur = (3 + 9 * n.lift) * DPR;
+  const so = (2 + 9 * n.lift) * DPR; ctx.shadowOffsetX = so * 0.7; ctx.shadowOffsetY = so;
+  ctx.beginPath(); ctx.moveTo(-0.1, -0.17); ctx.lineTo(L * 0.7, -0.14); ctx.lineTo(L, 0); ctx.lineTo(L * 0.7, 0.14); ctx.lineTo(-0.1, 0.17);
+  ctx.arc(-0.1, 0, 0.17, Math.PI / 2, -Math.PI / 2); ctx.closePath();
+  ctx.fillStyle = 'oklch(0.80 0.012 250)'; ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = 'oklch(0.42 0.015 250)'; ctx.lineWidth = 0.035; ctx.stroke();
+  ctx.strokeStyle = 'oklch(0.98 0 0 / 0.85)'; ctx.lineWidth = 0.045; ctx.beginPath(); ctx.moveTo(0.9, -0.04); ctx.lineTo(L * 0.86, -0.02); ctx.stroke();
+  ctx.fillStyle = css(col); ctx.fillRect(0.05, -0.055, 0.6, 0.11);       // the eye, threaded
+  ctx.restore();
+}
+
+function draw(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(base, 0, 0);
+  cells(ctx);
+  drawDarn(ctx, NEW, t, PASSES);
+  const n = needleAt(t); if (n) drawNeedle(n, t < T_CHANGE ? INDIGO : VERMILION);
+  const fade = smooth(FADE0(), LOOP - 0.4, t);       // and then it has worn through again
+  if (fade > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = fade; ctx.drawImage(base, 0, 0); ctx.globalAlpha = 1; }
+  if (!sounding && !HOLD) {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.fillStyle = css(INK, 0, 0.55); ctx.font = `${Math.max(10, C * 0.6)}px ui-monospace, Menlo, monospace`; ctx.textAlign = 'right';
+    ctx.fillText('click for sound', VW - C * 0.8, VH - C * 0.8);
+  }
+}
+
+// --------------------------------------------------------------------- time
+const Q = new URLSearchParams(location.search);
+const HOLD = Q.has('u'), ENTER = parseFloat(Q.get('u') ?? Q.get('s') ?? '0') || 0;
+let t0 = performance.now(), ac = null, bus = null, sounding = false, nextEv = 0;
+const elapsed = () => ENTER + (HOLD ? 0 : (performance.now() - t0) / 1000);
+const evAbs = n => Math.floor(n / EVENTS.length) * LOOP + EVENTS[n % EVENTS.length].t;
+
+function soundOn() {
+  if (HOLD) return;
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); bus = master(ac); }
+  if (ac.state === 'suspended') ac.resume();
+  if (sounding) { sounding = false; ac.suspend(); return; }       // a second click is silence again
+  sounding = true;
+  const e = elapsed(); nextEv = Math.floor(e / LOOP) * EVENTS.length + EVENTS.findIndex(ev => ev.t >= e % LOOP);
+  if (EVENTS.every(ev => ev.t < e % LOOP)) nextEv = (Math.floor(e / LOOP) + 1) * EVENTS.length;
+}
+canvas.addEventListener('pointerdown', soundOn);
+window.addEventListener('keydown', soundOn);
+window.addEventListener('resize', fit); fit();
+
+function frame() {
+  const e = elapsed(), t = e % LOOP;
+  draw(t);
+  if (sounding && ac.state === 'running') {
+    while (evAbs(nextEv) < e + 0.3) {
+      const lead = evAbs(nextEv) - e;
+      if (lead > -0.02) voice(ac, bus, EVENTS[nextEv % EVENTS.length], ac.currentTime + Math.max(0, lead));
+      nextEv++;
+    }
+  }
+  const laid = PASSES.filter(p => p.kind === 'laid' && t >= p.t1).length, rows = PASSES.filter(p => p.kind === 'weft' && t >= p.t1).length;
+  window.piece = { second: +t.toFixed(2), loop: +LOOP.toFixed(2),
+    phase: t < T_LAID ? 'the hole' : t < T_CHANGE ? 'laying blue' : t < T_DONE ? 'weaving red' : t < FADE0() ? 'mended' : 'wearing through',
+    blue: laid, red: rows, mistakes: NEW.mistakes.filter(m => m.t <= t).length, of: NEW.mistakes.length, sound: sounding ? 'on' : 'off' };
+  if (probe) drawProbe();
+  requestAnimationFrame(frame);
+}
+
+// ------------------------------------------------------------------- probe
+// ?probe=N renders N seconds of sound offline, from ?s=, and draws the wave.
+let probe = null;
+function drawProbe() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const h = VH * 0.22, y = VH - h, mid = y + h / 2;
+  ctx.fillStyle = 'oklch(0.95 0.02 85 / 0.94)'; ctx.fillRect(0, y, VW, h);
+  ctx.fillStyle = css(INK);
+  for (let x = 0; x < VW; x++) { const [lo, hi] = probe.cols[Math.floor(x / VW * probe.cols.length)]; ctx.fillRect(x, mid - hi * h / 2, 1, Math.max(1, (hi - lo) * h / 2)); }
+}
+if (Q.has('probe')) {
+  const secs = parseFloat(Q.get('probe')) || 12, sr = 44100;
+  const oc = new OfflineAudioContext(2, Math.ceil(secs * sr), sr), out = master(oc);
+  for (const ev of EVENTS) if (ev.t >= ENTER && ev.t < ENTER + secs) voice(oc, out, ev, ev.t - ENTER + 0.001);
+  oc.startRendering().then(buf => {
+    const L = buf.getChannelData(0), R = buf.getChannelData(1), n = L.length, cols = [], rms = [];
+    let peak = 0, sum = 0, sumL = 0, sumR = 0;
+    const per = Math.ceil(n / 1200);
+    for (let c = 0; c * per < n; c++) { let lo = 0, hi = 0;
+      for (let i = c * per; i < Math.min(n, (c + 1) * per); i++) { const v = (L[i] + R[i]) / 2; if (v < lo) lo = v; if (v > hi) hi = v; }
+      cols.push([lo, hi]); }
+    for (let s = 0; s < secs; s++) { let q = 0, m = 0;
+      for (let i = s * sr; i < Math.min(n, (s + 1) * sr); i++) { q += L[i] * L[i] + R[i] * R[i]; m++; peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); sumL += L[i] * L[i]; sumR += R[i] * R[i]; }
+      rms.push(+Math.sqrt(q / (2 * m)).toFixed(3)); sum += q; }
+    probe = { cols }; window.probe = { from: ENTER, seconds: secs, peak: +peak.toFixed(3), rms: +Math.sqrt(sum / (2 * n)).toFixed(3),
+      left: +Math.sqrt(sumL / n).toFixed(3), right: +Math.sqrt(sumR / n).toFixed(3), rmsPerSecond: rms };
+    console.log('probe ' + JSON.stringify(window.probe));
+  });
+}
+// ?draft writes the darn down the way a weaver would: # red over blue, . red under
+if (Q.has('draft')) console.log('draft\n' + NEW.over.map((row, i) => row.map((o, j) => !(NEW.gone[i][j] && NEW.weft[i]) ? ' ' : o ? '#' : '.').join('') +
+  '  ' + NEW.mistakes.filter(m => m.i === i).map(m => m.kind + '@' + m.j).join(' ')).join('\n'));
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
