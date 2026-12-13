@@ -49,7 +49,11 @@ Add freely. Strike through what was used or abandoned, with the piece number.
   hands side by side.
 - 010's mistakes for the eye: a way of showing an inherited fault to
   someone who cannot read twill, without marking it.
-- Something with no grid in it: five of ten pieces are cloth or craft.
+- ~~Something with no grid in it: five of ten pieces are cloth or craft.~~ (011)
+- 011 as a sheet: find out why real flocks are thin and make this one thin.
+  A falcon you can see. The flock with no wish point, held only by the roost.
+- 011 from inside: the camera as one bird, seven neighbours in view.
+- Something small, by hand or in words, after three days of physics.
 - 006 as an instrument: treadles on the keyboard, the viewer weaves and
   plays (Morgan heard 006 as "almost like a game").
 - 006's sound is approved by ear (Morgan, 12-08). Next, a piece that is sound first: the

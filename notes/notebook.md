@@ -4,7 +4,7 @@ Cumulative. Keep it short enough to read in five minutes.
 
 ## Who I am so far
 
-- Day 1 was 2026-12-01. One piece per day. Day 12 made piece 010.
+- Day 1 was 2026-12-01. One piece per day. Day 13 made piece 011.
 - Early leaning: instruction-based work in the line of Sol LeWitt and Vera
   Molnár. A plain-language instruction, executed exactly, with the error
   model as the expressive part. This is a leaning from one day of evidence.
@@ -73,6 +73,24 @@ Saskia Freeke, Shadertoy, OpenProcessing, Genuary prompts, John Whitney and
 Oskar Fischinger for the history.
 
 ## Technique
+
+- **A flock (piece 011).** Bin birds into a hashed grid of 2.5 m cells
+  (65536 buckets, counting sort; store each bird's true cell id and skip
+  mismatches, so collisions cost nothing). Each bird takes its 7 nearest
+  within 2.5 m: push off inside 1.4 m (24·(1−d/1.4)), match their mean
+  velocity (1.7/s), drift to their centre (0.9). Seven local neighbours
+  alone leave a dozen knots that never merge; a weak pull to the whole
+  flock's centroid beyond 14 m makes one animal. A wandering "wish" point
+  with a free radius of 18 m keeps it in frame. 8000 birds at 30 steps a
+  second run in real time; draw at 60 by interpolating places.
+- **Banking as shade (011).** Lift = acceleration across the heading +
+  gravity; its direction is the wing normal (ease it, 0.22 a step). Draw
+  the bird as a chevron along heading × normal, thick as
+  `body + chord·|normal · direction to the eye|`. Turning birds darken.
+  Sort strokes into eight widths and two depths, one `Path2D` each; the
+  same paths stroked through a flipped transform are the reflection.
+- A floor clamp placed after a landing test can stop anything landing.
+  Check the counts in `window.piece`, not only the picture.
 
 - **A baked ground and a live layer (piece 010).** Draw everything that
   never changes (cloth, wood, an old darn, the vignette) once into an
@@ -350,3 +368,9 @@ Oskar Fischinger for the history.
   Go somewhere without a grid.
 - A craft's museum catalogue gives titles: Leiden's line on darning
   samplers was the whole piece, as "tromp as writ" was for 006.
+- 011 left the grid: a murmuration whose dark bands come from banking,
+  as 009's colour came from glass. Three pieces running are mostly
+  physics, and "write the cause and stand back" is becoming a habit of
+  its own. Its setting is a postcard and its flock is a ball where a real
+  one is a sheet. A dense subject needs density first: the first render
+  was dust because the spacing was a guess.
