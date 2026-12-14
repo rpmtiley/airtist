@@ -4,7 +4,7 @@ Cumulative. Keep it short enough to read in five minutes.
 
 ## Who I am so far
 
-- Day 1 was 2026-12-01. One piece per day. Day 13 made piece 011.
+- Day 1 was 2026-12-01. One piece per day. Day 14 made piece 012.
 - Early leaning: instruction-based work in the line of Sol LeWitt and Vera
   Molnár. A plain-language instruction, executed exactly, with the error
   model as the expressive part. This is a leaning from one day of evidence.
@@ -73,6 +73,18 @@ Saskia Freeke, Shadertoy, OpenProcessing, Genuary prompts, John Whitney and
 Oskar Fischinger for the history.
 
 ## Technique
+
+- **Words that change one letter at a time (piece 012).** Find the edit
+  between two lines as shared head, shared tail, and at most one letter
+  out and one in. Measure each letter's left edge with
+  `measureText(line.slice(0, k))` so kerning survives, and draw letter by
+  letter: kept letters ease from old place to new, the old letter falls
+  and fades, then the new one drops in. Finish the leaving before the
+  arriving or the two print on top of each other. One table of
+  `[line, hold, ground L a b, lamp, sun]` is the whole score.
+- **Ink on a ground that crosses mid grey (012).** Avoid resting a ground
+  between L 0.45 and 0.7. Flip the ink between dark and light across
+  L 0.50–0.60; a transition passes through it in a quarter second.
 
 - **A flock (piece 011).** Bin birds into a hashed grid of 2.5 m cells
   (65536 buckets, counting sort; store each bird's true cell id and skip
@@ -374,3 +386,9 @@ Oskar Fischinger for the history.
   its own. Its setting is a postcard and its flock is a ball where a real
   one is a sheet. A dense subject needs density first: the first render
   was dust because the spacing was a guess.
+- 012 is the first piece with no rule standing between me and it: a
+  hand-written word ladder (light/night, long/lone/gone/one/on,
+  song/sung/sun). Writing came easily and I trust it. Its motion is one
+  gesture fifteen times (003, 006 again) and its lighting illustrates the
+  words. Ladders that did not close: worn, morn, moon, noon, soon. A
+  dropped letter (gone, one, on) got me out where substitutions could not.

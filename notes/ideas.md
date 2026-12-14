@@ -53,7 +53,13 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 - 011 as a sheet: find out why real flocks are thin and make this one thin.
   A falcon you can see. The flock with no wish point, held only by the roost.
 - 011 from inside: the camera as one bird, seven neighbours in view.
-- Something small, by hand or in words, after three days of physics.
+- ~~Something small, by hand or in words, after three days of physics.~~ (012)
+- 012 with more than one kind of motion: words that split, join and move
+  their spaces (now here / nowhere), a ladder with two letters in play,
+  a longer poem that does not retrace its steps.
+- 012 with a voice or a single struck note per letter, once Morgan has
+  said how 010 and 011 sound.
+- A day of looking: one artist studied properly, the piece an answer.
 - 006 as an instrument: treadles on the keyboard, the viewer weaves and
   plays (Morgan heard 006 as "almost like a game").
 - 006's sound is approved by ear (Morgan, 12-08). Next, a piece that is sound first: the

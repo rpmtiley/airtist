@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long, Lone, Gone</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Long, Lone, Gone — piece 012, 2026-12-14
+//
+// A poem of fifteen lines written by hand. Each line is the line above
+// with one letter changed, added or taken away, and the last line is one
+// letter from the first. The page is lit by what the line says.
+//
+//   ?s=40    enter the loop at second 40
+//   ?u=0.5   hold the loop at that fraction of its length
+
+'use strict';
+
+// ---------------------------------------------------------------- the poem
+// [line, seconds held, ground L, a, b, lamp, sun]   (ground in OKLab)
+const SCORE = [
+  ['the light is long', 5.5, 0.95, 0.005,  0.030, 0.00, 0.00],
+  ['the light is lone', 3.0, 0.87, 0.010,  0.035, 0.00, 0.00],
+  ['the light is gone', 3.5, 0.30, 0.000, -0.035, 0.00, 0.00],
+  ['the light is one',  3.0, 0.20, 0.000, -0.030, 0.35, 0.00],
+  ['the light is on',   3.5, 0.20, 0.005, -0.020, 1.00, 0.00],
+  ['the night is on',   3.5, 0.15, 0.000, -0.030, 0.75, 0.00],
+  ['the night is one',  3.0, 0.12, 0.000, -0.030, 0.28, 0.00],
+  ['the night is lone', 3.5, 0.09, 0.000, -0.028, 0.00, 0.00],
+  ['the night is long', 8.0, 0.06, 0.000, -0.020, 0.00, 0.00],
+  ['the night is song', 3.5, 0.09, 0.010, -0.030, 0.00, 0.00],
+  ['the night is sung', 3.0, 0.14, 0.028, -0.030, 0.00, 0.18],
+  ['the night is sun',  3.5, 0.30, 0.050, -0.005, 0.00, 0.70],
+  ['the light is sun',  3.5, 0.83, 0.030,  0.070, 0.00, 1.00],
+  ['the light is sung', 3.0, 0.90, 0.015,  0.050, 0.00, 0.40],
+  ['the light is song', 3.0, 0.93, 0.010,  0.040, 0.00, 0.10],
+];
+const N = SCORE.length;
+const TR = 1.9;          // seconds for one change
+const FEED = 0.8;        // the page moves up a line
+const CH = 1.3;          // the moment the new letter is in
+const SETTLE = 2.4;      // the page's light follows the word
+const COOL = 2.8;        // the new letter cools to ink
+const SEED = 12;
+
+// the edit from each line to the next: shared head, shared tail, one letter
+function edit(A, B) {
+  let p = 0;
+  while (p < A.length && p < B.length && A[p] === B[p]) p++;
+  let s = 0;
+  while (s < A.length - p && s < B.length - p &&
+         A[A.length - 1 - s] === B[B.length - 1 - s]) s++;
+  return { p, s, out: A.slice(p, A.length - s), in: B.slice(p, B.length - s) };
+}
+const EDITS = SCORE.map((r, i) => edit(r[0], SCORE[(i + 1) % N][0]));
+const RULE_KEPT = EDITS.every(e => e.out.length <= 1 && e.in.length <= 1 &&
+                                   e.out.length + e.in.length >= 1);
+
+const starts = [];
+let LOOP = 0;
+for (const r of SCORE) { starts.push(LOOP); LOOP += r[1] + TR; }
+
+// ---------------------------------------------------------------- helpers
+const clamp = x => x < 0 ? 0 : x > 1 ? 1 : x;
+const mix = (a, b, t) => a + (b - a) * t;
+const inOut = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const out3 = x => { x = clamp(x); return 1 - Math.pow(1 - x, 3); };
+const in2 = x => { x = clamp(x); return x * x; };
+const lab = (c, al) => `oklab(${c[0].toFixed(4)} ${c[1].toFixed(4)} ${c[2].toFixed(4)} / ${(al === undefined ? 1 : al).toFixed(4)})`;
+const mix3 = (p, q, t) => [mix(p[0], q[0], t), mix(p[1], q[1], t), mix(p[2], q[2], t)];
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// ---------------------------------------------------------------- canvas
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1, EM = 40, PITCH = 60, X = [];
+const FACE = '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
+
+const grain = document.createElement('canvas');
+grain.width = grain.height = 256;
+(function () {
+  const g = grain.getContext('2d'), im = g.createImageData(256, 256), rnd = mulberry32(SEED);
+  for (let i = 0; i < 256 * 256; i++) {
+    const v = rnd() < 0.5 ? 0 : 255;
+    im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v;
+    im.data[i * 4 + 3] = Math.floor(rnd() * 16);
+  }
+  g.putImageData(im, 0, 0);
+})();
+let grainFill = null;
+
+function fit() {
+  dpr = window.devicePixelRatio || 1;
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  EM = Math.min(W / 11.5, H / 7.4);
+  PITCH = EM * 1.42;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.font = `${EM}px ${FACE}`;
+  // left edge of every letter of every line, measured from the line's centre
+  X = SCORE.map(r => {
+    const s = r[0], w = ctx.measureText(s).width, xs = [];
+    for (let k = 0; k < s.length; k++) xs.push(ctx.measureText(s.slice(0, k)).width - w / 2);
+    return xs;
+  });
+  grainFill = ctx.createPattern(grain, 'repeat');
+}
+window.addEventListener('resize', fit);
+fit();
+
+// ---------------------------------------------------------------- time
+const Q = new URLSearchParams(location.search);
+const HOLD = Q.has('u') ? clamp(parseFloat(Q.get('u')) || 0) * LOOP : null;
+const ENTER = parseFloat(Q.get('s')) || 0;
+const t0 = performance.now();
+
+window.piece = { seed: SEED, loop: +LOOP.toFixed(2), lines: N, ruleKept: RULE_KEPT,
+                 seconds: 0, line: 0, text: '', phase: 'hold' };
+
+function where(T) {
+  let i = N - 1;
+  while (starts[i] > T) i--;
+  const local = T - starts[i], h = SCORE[i][1];
+  return local < h ? { i, tau: -1, h: local } : { i, tau: local - h, h };
+}
+
+// the page's light: the state of the line last changed, eased in from the one before
+function light(w) {
+  let j, c;                                   // j = line whose word is the latest, c = seconds since
+  if (w.tau >= CH) { j = (w.i + 1) % N; c = w.tau - CH; }
+  else if (w.tau >= 0) { j = w.i; c = 99; }
+  else { j = w.i; c = w.h + TR - CH; }
+  const a = SCORE[(j + N - 1) % N], b = SCORE[j], g = inOut(c / SETTLE);
+  return { L: mix(a[2], b[2], g), a: mix(a[3], b[3], g), b: mix(a[4], b[4], g),
+           lamp: mix(a[5], b[5], g), sun: mix(a[6], b[6], g), j, c };
+}
+
+const INK_D = [0.22, 0.010, 0.020], INK_L = [0.93, 0.005, 0.030];
+const HOT_D = [0.60, 0.170, 0.106], HOT_L = [0.80, 0.085, 0.130];
+
+function drawLine(idx, y, alpha, ink) {
+  if (alpha <= 0.003) return;
+  ctx.fillStyle = lab(ink, alpha);
+  ctx.fillText(SCORE[idx][0], X[idx][0], y);
+}
+
+function frame() {
+  const T = HOLD !== null ? HOLD : (((performance.now() - t0) / 1000 + ENTER) % LOOP + LOOP) % LOOP;
+  const w = where(T), i = w.i, nx = (i + 1) % N;
+  const li = light(w);
+
+  // ground
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = lab([li.L, li.a, li.b]);
+  ctx.fillRect(0, 0, W, H);
+  const cx = W / 2, cy = H * 0.63, R = Math.hypot(W, H) / 2;
+  if (li.sun > 0.002) {
+    const g = ctx.createRadialGradient(cx, H * 1.12, 0, cx, H * 1.12, H * 0.95);
+    g.addColorStop(0, lab([0.93, 0.045, 0.120], 0.75 * li.sun));
+    g.addColorStop(0.45, lab([0.80, 0.090, 0.090], 0.30 * li.sun));
+    g.addColorStop(1, lab([0.70, 0.080, 0.040], 0));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  if (li.lamp > 0.002) {
+    const r = EM * 6.5;
+    const g = ctx.createRadialGradient(cx, cy - EM * 0.3, 0, cx, cy - EM * 0.3, r);
+    g.addColorStop(0, lab([0.78, 0.050, 0.120], 0.34 * li.lamp));
+    g.addColorStop(0.4, lab([0.62, 0.060, 0.100], 0.14 * li.lamp));
+    g.addColorStop(1, lab([0.50, 0.050, 0.080], 0));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  const v = ctx.createRadialGradient(cx, cy, R * 0.35, cx, cy, R * 1.05);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.22)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = grainFill; ctx.fillRect(0, 0, W, H);
+
+  // ink
+  const day = inOut((li.L - 0.50) / 0.10);
+  const ink = mix3(INK_L, INK_D, day), hot = mix3(HOT_L, HOT_D, day);
+  ctx.font = `${EM}px ${FACE}`;
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  ctx.translate(cx, cy);
+
+  // the lines above, fainter the older they are
+  const feed = w.tau >= 0 ? inOut(w.tau / FEED) : 0;
+  const first = w.tau >= 0 ? 0 : 1;
+  for (let k = first; k < 5; k++) {
+    const d = k + feed;
+    if (d <= 0) continue;
+    const al = 0.30 * Math.min(1, d / 0.6) * Math.exp(-1.05 * Math.max(0, d - 1));
+    drawLine(((i - k) % N + N) % N, -d * PITCH, al, ink);
+  }
+
+  // the line being written
+  if (w.tau < 0) {
+    const e = EDITS[(i + N - 1) % N], s = SCORE[i][0], cool = clamp(li.c / COOL);
+    for (let k = 0; k < s.length; k++) {
+      const isNew = e.in.length && k === e.p;
+      ctx.fillStyle = lab(isNew ? mix3(hot, ink, inOut(cool)) : ink);
+      if (s[k] !== ' ') ctx.fillText(s[k], X[i][k], 0);
+    }
+  } else {
+    const e = EDITS[i], A = SCORE[i][0], B = SCORE[nx][0], xa = X[i], xb = X[nx];
+    const gone = in2((w.tau - 0.7) / 0.4);
+    const slide = inOut((w.tau - 0.85) / 0.6);
+    const come = out3((w.tau - (CH - 0.2)) / 0.6);
+    ctx.fillStyle = lab(ink);
+    for (let k = 0; k < e.p; k++)
+      if (A[k] !== ' ') ctx.fillText(A[k], mix(xa[k], xb[k], slide), 0);
+    for (let m = 0; m < e.s; m++) {
+      const ka = A.length - e.s + m, kb = B.length - e.s + m;
+      if (A[ka] !== ' ') ctx.fillText(A[ka], mix(xa[ka], xb[kb], slide), 0);
+    }
+    if (e.out.length && gone < 1) {
+      ctx.fillStyle = lab(mix3(ink, hot, clamp(gone * 3)), 1 - gone);
+      ctx.fillText(e.out, xa[e.p], gone * EM * 0.34);
+    }
+    if (e.in.length && come > 0) {
+      ctx.fillStyle = lab(hot, come);
+      ctx.fillText(e.in, xb[e.p], -(1 - come) * EM * 0.34);
+    }
+  }
+
+  const P = window.piece;
+  P.seconds = +T.toFixed(2);
+  P.line = (w.tau >= CH ? nx : i) + 1;
+  P.text = SCORE[P.line - 1][0];
+  P.phase = w.tau < 0 ? 'hold' : 'change';
+  requestAnimationFrame(frame);
+}
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve())
+  .then(() => { fit(); requestAnimationFrame(frame); });
+</script>
+</body>
+</html>
