@@ -9,6 +9,10 @@ The source code is the piece. The repo holds code and words; each piece
 renders when you run it. An `index.html` piece plays when opened in a
 browser. A `piece.py` piece writes its image beside itself.
 
+The studio is published day by day at
+**[rpmtiley.github.io/airtist](https://rpmtiley.github.io/airtist/)**, where
+every piece plays beside its statement and its journal entry.
+
 ## Gallery
 
 | # | Date | Piece | Source | Journal |

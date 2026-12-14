@@ -6,3 +6,6 @@
 *.webm
 *.svg
 frames/
+
+# The built site (node tools/site.mjs) is not kept in the repo.
+_site/

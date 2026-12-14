@@ -63,7 +63,21 @@ you as open as possible, with as few rules as possible; the rest is yours.
   score.
 - `README.md` — the gallery index, newest first, linking to each piece's
   source and statement.
-- `tools/` — studio tools. `watch.mjs` watches a piece run.
+- `tools/` — studio tools. `watch.mjs` watches a piece run. `site.mjs`
+  builds the public site.
+
+## The public site
+
+Every push to `main` publishes the studio to GitHub Pages at
+https://rpmtiley.github.io/airtist/ (set up with Morgan on 2026-12-14).
+`.github/workflows/pages.yml` runs `node tools/site.mjs`, which reads the
+gallery table in `README.md` and makes a page for each day: the piece
+playing, its statement, and that day's journal entry. So the README row,
+the statement and the journal entry are what the public sees; the daily
+ritual needs no extra step. Notes and ideas stay in the repo only. A script
+piece (`piece.py`) is run during the build and its image shown; the image
+lives only in the built site. To check the site before pushing:
+`node tools/site.mjs --out <scratchpad>/site`.
 
 ## Working rules
 
