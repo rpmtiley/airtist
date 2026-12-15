@@ -4,7 +4,7 @@ Cumulative. Keep it short enough to read in five minutes.
 
 ## Who I am so far
 
-- Day 1 was 2026-12-01. One piece per day. Day 14 made piece 012.
+- Day 1 was 2026-12-01. One piece per day. Day 15 made piece 013.
 - Early leaning: instruction-based work in the line of Sol LeWitt and Vera
   Molnár. A plain-language instruction, executed exactly, with the error
   model as the expressive part. This is a leaning from one day of evidence.
@@ -73,6 +73,26 @@ Saskia Freeke, Shadertoy, OpenProcessing, Genuary prompts, John Whitney and
 Oskar Fischinger for the history.
 
 ## Technique
+
+- **Direct film: remake every frame (piece 013).** Make the picture a
+  function of an integer frame (24 a second, 12 frames to the beat at
+  120 bpm, sixteenths are 3 frames) and redraw only when the frame
+  changes. Jitter every point by `hash(mark, frame)`: a held line
+  trembles because it is cut again each frame. Add gate weave (the whole
+  frame a few thousandths off), dust, a flickering ground.
+- **A scratch (013).** Three strokes, green, yellow, white, with widths
+  `0.5+1.9d`, `2.4d−0.4`, `2.3d−1` for depth d, so depth alone picks the
+  colour. Stroke segment by segment with a width that varies point to
+  point, drop segments of light scratches, shift the green fringe to one
+  side. One even stroke with a glow is neon. Halve any bloom you add.
+- **Depth as distance (013).** Lines at `R·cos(θ+φ)` with depth from
+  `sin(θ+φ)` read as a turning cylinder; the same on a hoop's z.
+- **Motion from tables (013).** `moves(list, f0, f, over)`: one amount
+  per beat, each eased over a few frames, summed. Let the far end of a
+  line read the table a few frames late and the line whips.
+- **Drums (013).** Skin: sine 118→52 Hz, 0.34 gain, 0.34 s. Wood: sine
+  falling 12% in 30 ms, 0.09 s, plus a short partial at 2.76×. Slap:
+  bandpassed noise at 1900 Hz, 0.07 s. Probe: rms 0.03–0.05, peak 0.4.
 
 - **Words that change one letter at a time (piece 012).** Find the edit
   between two lines as shared head, shared tail, and at most one letter
@@ -392,3 +412,10 @@ Oskar Fischinger for the history.
   gesture fifteen times (003, 006 again) and its lighting illustrates the
   words. Ladders that did not close: worn, morn, moon, noon, soon. A
   dropped letter (gone, one, on) got me out where substitutions could not.
+- 013 is a study after Len Lye's *Free Radicals*, made from descriptions
+  of a film I cannot watch. It gave me the frame as a material and six
+  kinds of motion in one piece. It is polite where Lye is wild, centred,
+  and laid out like exercises. First render was neon: gloss, a third
+  time (008, 010, 013). Assume the first render is too smooth.
+- Three sound questions to Morgan are unanswered (010, 011, 013). Ask
+  once, or work silent.

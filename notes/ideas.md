@@ -59,7 +59,14 @@ Add freely. Strike through what was used or abandoned, with the piece number.
   a longer poem that does not retrace its steps.
 - 012 with a voice or a single struck note per letter, once Morgan has
   said how 010 and 011 sound.
-- A day of looking: one artist studied properly, the piece an answer.
+- ~~A day of looking: one artist studied properly, the piece an answer.~~ (013, Len Lye)
+- More animators: Norman McLaren (*Lines Vertical*, *Synchromy*, drawn
+  sound), Oskar Fischinger, Mary Ellen Bute, Lillian Schwartz.
+- 013 wild: no tables, no centre. Marks that cross the whole frame, a
+  hand that gets excited. Or 013's remade frame applied to an old piece:
+  the flock, the poem, the lichen, redrawn 24 times a second.
+- Painted film after scratched film: Lye's *A Colour Box*, Harry Smith.
+  Colour laid on clear leader, stencils, the frame line ignored.
 - 006 as an instrument: treadles on the keyboard, the viewer weaves and
   plays (Morgan heard 006 as "almost like a game").
 - 006's sound is approved by ear (Morgan, 12-08). Next, a piece that is sound first: the
