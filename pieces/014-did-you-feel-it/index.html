@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Did You Feel It?</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14110e; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Did You Feel It? — piece 014, 2026-12-16.
+//
+// Every earthquake in the USGS catalogue between 14:00 UTC on 15 December
+// 2026 and 14:00 UTC on 16 December: the 24 hours between my last waking
+// and this one. 218 events, fetched once at 14:07 UTC and frozen here.
+//
+// The picture is a section through the Earth. Across: longitude, cut at
+// 10°W so the Pacific sits in the middle. Down: depth, on a square-root
+// scale to 700 km. Above the ground line: the sky, light where it was day.
+// One hour of the day takes six seconds.
+//
+// Row: [seconds after 14:00 UTC, longitude, latitude, depth km, magnitude,
+//       "felt" reports sent to USGS, kind (0 quake, 1 quarry blast,
+//       2 explosion), place]
+const Q = [
+[43,-166.59,53.93,8.1,0.3,0,0,"5 km NW of Dutch Harbor, Alaska"],
+[178,-148.23,60.76,41.9,1.7,0,0,"24 km E of Whittier, Alaska"],
+[327,102.3,-6.29,10,4.9,0,0,"271 km SSW of Pagar Alam, Indonesia"],
+[410,-150.65,61.7,66.2,1.6,0,0,"19 km NNW of Susitna, Alaska"],
+[706,-122.82,38.8,12.0,0.5,0,0,"6 km WNW of The Geysers, CA"],
+[718,-27.32,-60.21,113.7,5.2,0,0,"South Sandwich Islands region"],
+[770,-122.79,38.82,3.1,0.9,0,0,"5 km NNW of The Geysers, CA"],
+[1083,-149.96,64.14,5,1.6,0,0,"39 km WSW of Clear, Alaska"],
+[1446,-149.73,62.65,65.7,1.5,0,0,"29 km NE of Chase, Alaska"],
+[1470,-122.79,38.83,2.3,1.1,0,0,"6 km W of Cobb, CA"],
+[1525,-177.64,51.94,2.2,1.3,0,0,"69 km W of Adak, Alaska"],
+[1534,-152.76,62.74,5,1.8,0,0,"87 km ESE of Nikolai, Alaska"],
+[2136,-146.62,61.76,0.1,2.2,0,0,"27 km SSE of Nelchina, Alaska"],
+[2348,-121.27,36.62,6.0,2.4,0,0,"15 km NW of Pinnacles, CA"],
+[2582,-145.28,63.32,1.6,1.8,0,0,"30 km NNE of Paxson, Alaska"],
+[3082,-122.8,38.83,4.4,0.8,0,0,"6 km W of Cobb, CA"],
+[3571,-122.79,38.81,3.2,1.1,0,0,"5 km NW of The Geysers, CA"],
+[3647,-150.12,62.65,71,1.4,0,0,"21 km N of Chase, Alaska"],
+[3876,-155.41,18.97,28.9,1.8,0,0,"20 km ESE of Naalehu, Hawaii"],
+[4026,-122.88,38.84,2.4,0.3,0,0,"13 km NW of The Geysers, CA"],
+[4037,-122.73,38.79,1.9,0.8,0,0,"2 km ENE of The Geysers, CA"],
+[4466,-152.1,60.64,85.6,1.8,0,0,"43 km W of Salamatof, Alaska"],
+[4788,-122.74,38.78,0.9,1.1,0,0,"1 km E of The Geysers, CA"],
+[5205,23.25,35.29,48.9,4.5,0,0,"40 km W of Palaióchora, Greece"],
+[5317,-96.75,35.54,5.9,1.4,0,0,"8 km NW of Prague, Oklahoma"],
+[6437,-152.9,60.51,8.9,0.5,0,0,"85 km ENE of Port Alsworth, Alaska"],
+[7784,-122.84,38.84,1.4,0.7,0,0,"10 km NW of The Geysers, CA"],
+[7877,-66.81,17.98,12.2,2.2,0,0,"2 km SSE of Indios, Puerto Rico"],
+[7896,-116.74,33.53,2.6,0.5,0,0,"7 km WSW of Anza, CA"],
+[9164,-155.42,18.96,34.9,2.3,0,0,"20 km SE of Naalehu, Hawaii"],
+[9855,-121.85,47.76,7.3,1.4,0,0,"8 km NNE of Lake Marcel-Stillwater, Washington"],
+[12186,-118.47,33.88,10.0,1.6,0,0,"6 km W of Manhattan Beach, CA"],
+[12308,-101.63,32.13,7.6,1.2,0,0,"15 km E of Stanton, Texas"],
+[12320,-153.09,60.04,-0.0,-0.5,0,0,"63 km ENE of Pedro Bay, Alaska"],
+[12960,-105.58,38.85,5,2.5,2,0,"12 km NNW of Guffey, Colorado"],
+[13853,-115.42,32.75,14.0,2.0,0,0,"7 km SSW of Holtville, CA"],
+[13857,-62.96,-20.74,556.1,4.5,0,0,"48 km SE of Boyuibe, Bolivia"],
+[13926,142.63,28.6,10,4.8,0,0,"Bonin Islands, Japan region"],
+[13986,-151.92,62.11,98.5,2,0,0,"30 km WNW of Skwentna, Alaska"],
+[14569,-102.27,32.1,9.0,0.9,0,0,"13 km NE of Gardendale, Texas"],
+[14779,-65.91,18.9,22.9,3.2,0,0,"51 km N of Loíza, Puerto Rico"],
+[15141,-152.16,60.0,69.8,2,0,0,"24 km WNW of Happy Valley, Alaska"],
+[16393,-122.85,38.83,1.9,0.6,0,0,"10 km NW of The Geysers, CA"],
+[16570,-122.82,38.84,1.7,0.6,0,0,"9 km WNW of Cobb, CA"],
+[16654,-155.25,58.2,5,1.2,0,0,"85 km NW of Karluk, Alaska"],
+[16918,-90.24,35.94,21.4,2.2,0,0,"1 km ENE of Leachville, Arkansas"],
+[17444,-122.79,38.82,0.9,1.2,0,0,"6 km W of Cobb, CA"],
+[17652,74.17,39.69,10,4.7,0,0,"92 km SE of Gul’cha, Kyrgyzstan"],
+[17715,-122.81,38.84,2.4,0.8,0,0,"8 km W of Cobb, CA"],
+[18041,-115.42,32.75,12,1.6,0,0,"8 km SSW of Holtville, CA"],
+[18722,-153.51,60.04,5,0.9,0,0,"43 km NE of Pedro Bay, Alaska"],
+[18748,167.22,-15.92,34.1,5.3,0,0,"24 km NW of Norsup, Vanuatu"],
+[19388,127.14,2.64,78.9,4.6,0,0,"140 km NW of Tobelo, Indonesia"],
+[19733,-103.99,31.71,7.0,1.7,0,0,"37 km W of Mentone, Texas"],
+[20588,-97.8,29.12,8.4,1.7,0,0,"17 km SSW of Nixon, Texas"],
+[21358,-155.4,19.2,31.6,1.7,0,0,"8 km E of Pāhala, Hawaii"],
+[21502,-150.44,60.52,40.9,3.5,9,0,"17 km E of Funny River, Alaska"],
+[21587,-158.71,56.33,5,1.8,0,0,"8 km NNE of Chignik Lake, Alaska"],
+[21698,-102.06,31.91,8.7,1.5,0,0,"10 km S of Midland, Texas"],
+[21729,-115.42,32.75,11.2,1.8,0,0,"8 km SSW of Holtville, CA"],
+[22008,-117.01,33.65,13.0,1.1,0,0,"9 km SE of Winchester, CA"],
+[22243,-155.53,19.08,32.2,2.3,0,0,"5 km E of Naalehu, Hawaii"],
+[22416,-150.46,60.53,43.4,2.2,0,0,"16 km E of Sterling, Alaska"],
+[23094,-150.93,62.94,102.6,2.1,0,0,"50 km N of Petersville, Alaska"],
+[23739,-97.8,29.12,7.8,1,0,0,"16 km SSW of Nixon, Texas"],
+[24442,-151.33,63.23,5,1.8,0,0,"39 km SSE of Denali National Park, Alaska"],
+[24524,-122.82,38.81,0.9,1.1,0,0,"7 km NW of The Geysers, CA"],
+[24562,-122.82,38.81,0.9,1.2,0,0,"7 km NW of The Geysers, CA"],
+[24655,-170.81,51.84,10,4.6,0,0,"181 km SW of Nikolski, Alaska"],
+[24904,-148.98,62.12,2.5,1.7,0,0,"39 km NNW of Sutton-Alpine, Alaska"],
+[25115,-151.33,63.23,5,1.7,0,0,"39 km SSE of Denali National Park, Alaska"],
+[25823,-155.38,19.05,32.8,2.3,0,0,"20 km SSE of Pāhala, Hawaii"],
+[25852,-117.93,34.18,-0.9,1.1,0,1,"6 km NE of Bradbury, CA"],
+[26790,-98.03,35.62,5.9,2.3,0,0,"8 km ENE of Calumet, Oklahoma"],
+[26850,-117.58,35.98,5.5,1.4,0,0,"28 km NNW of Searles Valley, CA"],
+[26964,-116.5,38.46,3.0,1.7,0,0,"76 km NE of Tonopah, Nevada"],
+[27774,-153.45,59.73,124.4,1.7,0,0,"37 km E of Pedro Bay, Alaska"],
+[27998,-122.78,38.79,2.4,0.8,0,0,"3 km WNW of The Geysers, CA"],
+[28152,-148.87,61.81,39,1.6,0,0,"6 km NW of Sutton-Alpine, Alaska"],
+[28585,-153.21,60.18,5,0.9,0,0,"61 km E of Port Alsworth, Alaska"],
+[28836,-156.92,55.46,15.1,3.9,0,0,"131 km SE of Chignik, Alaska"],
+[28997,-157.01,55.61,6.2,2.9,0,0,"116 km SE of Chignik, Alaska"],
+[29104,-121.41,44.13,-1.3,2.1,0,2,"6 km WSW of Tumalo, Oregon"],
+[29715,-122.81,46.34,-0.4,1.7,0,2,"10 km NE of Castle Rock, Washington"],
+[29808,-149.83,62.42,65.6,1.8,0,0,"14 km ESE of Chase, Alaska"],
+[29940,-121.41,47.63,7.4,1.2,0,0,"9 km SSW of Skykomish, Washington"],
+[30141,-120.69,46.44,8.6,1.7,0,0,"7 km NNE of White Swan, Washington"],
+[30205,166.03,-10.71,96.4,4.5,0,0,"25 km E of Lata, Solomon Islands"],
+[30294,-156.02,19.55,22.0,3.9,331,0,"6 km WSW of Kahaluu-Keauhou, Hawaii"],
+[30438,-149.17,56.45,10,2.8,0,0,"229 km SE of Chiniak, Alaska"],
+[30616,-116.89,32.78,-0.3,1.6,0,1,"6 km ESE of Bostonia, CA"],
+[30787,-155.73,57.39,62.2,2.5,0,0,"79 km WSW of Karluk, Alaska"],
+[31275,-111.3,38.24,6.0,1.6,0,0,"12 km ESE of Torrey, Utah"],
+[31932,-155.5,19.17,29.2,2.3,0,0,"4 km SSW of Pāhala, Hawaii"],
+[32464,-119.39,38.34,2.6,2.1,0,0,"17 km NW of Bridgeport, CA"],
+[32611,-121.73,47.42,17.1,2.1,0,0,"4 km SE of Wilderness Rim, Washington"],
+[32954,-156.04,56.99,5,2.7,0,0,"100 km SE of Ugashik, Alaska"],
+[33154,-101.64,32.13,8.5,1.7,0,0,"14 km E of Stanton, Texas"],
+[33806,-152.88,60.5,5.3,-0.4,0,0,"83 km NW of Ninilchik, Alaska"],
+[34132,-150.89,63.55,5,1.8,0,0,"41 km E of Denali National Park, Alaska"],
+[34413,-155.35,58.19,5,0.9,0,0,"86 km NW of Karluk, Alaska"],
+[34635,-149.85,61.72,9.9,2.5,0,0,"10 km ESE of Willow, Alaska"],
+[35513,-118.83,37.53,3.9,1.3,0,0,"14 km WSW of Toms Place, CA"],
+[35676,-153.05,60.05,1.8,-0.8,0,0,"66 km ENE of Pedro Bay, Alaska"],
+[35731,-104.4,31.65,6.0,2.1,0,0,"58 km S of Whites City, New Mexico"],
+[35869,-155.35,58.18,1.4,-0.5,0,0,"86 km NW of Karluk, Alaska"],
+[36888,-122.78,38.83,2.3,0.8,0,0,"5 km WNW of Cobb, CA"],
+[37148,-117.0,33.82,13.4,1.5,0,0,"6 km NW of San Jacinto, CA"],
+[37196,-150.46,61.28,35.8,1.5,0,0,"27 km WSW of Point MacKenzie, Alaska"],
+[37826,-149.49,56.27,10,2.9,0,0,"225 km SE of Chiniak, Alaska"],
+[37852,-117.67,35.04,-0.8,1.7,0,1,"5 km NNW of Boron, CA"],
+[38314,-155.38,58.16,5,1,0,0,"86 km NW of Karluk, Alaska"],
+[38574,-155.51,19.18,31.4,2.4,0,0,"4 km SW of Pāhala, Hawaii"],
+[38679,-116.7,33.99,18.7,1.1,0,0,"12 km NE of Cabazon, CA"],
+[39051,-153.36,60.01,165.6,1.9,0,0,"48 km ENE of Pedro Bay, Alaska"],
+[39223,-121.24,36.6,6.5,1.9,0,0,"12 km NW of Pinnacles, CA"],
+[39347,-116.25,33.89,1.7,1.2,0,0,"15 km ENE of Thousand Palms, CA"],
+[39452,-116.25,33.89,2.4,1.5,0,0,"15 km ENE of Thousand Palms, CA"],
+[39649,138.92,27.42,567.1,5.7,0,0,"Bonin Islands, Japan region"],
+[39704,-147.22,61.22,8.3,1.7,0,0,"48 km W of Valdez, Alaska"],
+[39939,-152.39,61.03,113.1,1.6,0,0,"67 km W of Tyonek, Alaska"],
+[39985,-152.33,61.03,113.8,2.4,0,0,"64 km W of Tyonek, Alaska"],
+[40185,-115.58,33.21,2.4,2.3,0,0,"6 km SW of Niland, CA"],
+[40538,-154.95,58.29,5,0.7,0,0,"85 km NNW of Karluk, Alaska"],
+[40673,-122.79,38.82,2.8,0.8,0,0,"6 km NW of The Geysers, CA"],
+[40769,-122.82,38.82,1.3,0.8,0,0,"7 km NW of The Geysers, CA"],
+[40898,-122.85,47.51,19.6,2.1,0,0,"6 km NNW of Belfair, Washington"],
+[42587,-120.46,35.99,7.1,0.6,0,0,"10 km NNW of Parkfield, CA"],
+[43420,179.8,-24.32,532.1,4.5,0,0,"south of the Fiji Islands"],
+[44671,-156.99,55.57,8.9,2.9,0,0,"119 km SE of Chignik, Alaska"],
+[44865,-149.46,65.16,6.9,2.1,0,0,"5 km WNW of Minto, Alaska"],
+[45404,128.99,-7.71,70.7,4.4,0,0,"237 km ENE of Lospalos, Timor Leste"],
+[45626,-67.32,19.09,8.7,3.2,0,0,"69 km NNW of San Antonio, Puerto Rico"],
+[45715,-115.54,32.95,6.6,1.7,0,0,"3 km SSW of Brawley, CA"],
+[45833,-80.23,-8.42,35,4.5,0,0,"120 km WSW of Santiago de Cao, Peru"],
+[45847,-122.78,38.84,1.9,0.5,0,0,"5 km WNW of Cobb, CA"],
+[46481,-151.75,61.69,101.5,2.7,0,0,"38 km SSW of Skwentna, Alaska"],
+[47815,-116.78,33.68,15.7,1.2,0,0,"9 km SW of Idyllwild, CA"],
+[48601,-149.25,56.42,5,3.5,0,0,"226 km SE of Chiniak, Alaska"],
+[48709,-98.4,28.55,7.0,2,0,0,"17 km ENE of Tilden, Texas"],
+[49132,-149.42,65.24,12.3,1.8,0,0,"10 km NNW of Minto, Alaska"],
+[49406,-179.6,-22.37,597.8,4.3,0,0,"south of the Fiji Islands"],
+[49550,-149.14,56.44,5,3.4,0,0,"231 km SE of Chiniak, Alaska"],
+[51589,-117.4,35.95,1.7,1.8,0,0,"21 km N of Searles Valley, CA"],
+[51996,-118.83,37.53,3.6,1.4,0,0,"14 km WSW of Toms Place, CA"],
+[53191,-121.44,37.11,6.3,1.1,0,0,"16 km E of San Martin, CA"],
+[53597,-29.56,40.07,10,5,0,0,"150 km ENE of Santa Cruz das Flores, Portugal"],
+[54019,-97.8,29.11,8.3,1.7,0,0,"17 km SSW of Nixon, Texas"],
+[54187,-122.83,38.84,1.3,0.2,0,0,"9 km NW of The Geysers, CA"],
+[54382,-149.92,61.71,25.9,1.8,0,0,"7 km SE of Willow, Alaska"],
+[54470,-122.74,38.79,2.2,0.9,0,0,"2 km NE of The Geysers, CA"],
+[54493,-122.8,38.83,2.2,1.0,0,0,"6 km W of Cobb, CA"],
+[54691,-150.91,63.15,131.2,2,0,0,"59 km SE of Denali National Park, Alaska"],
+[55748,-150.97,63.32,7.1,1.9,0,0,"45 km ESE of Denali National Park, Alaska"],
+[56318,-122.81,38.83,2.0,0.6,0,0,"8 km W of Cobb, CA"],
+[57590,-93.89,14.99,47.6,5.4,0,0,"91 km SW of El Palmarcito, Mexico"],
+[57827,-150.64,63.06,108,1.9,0,0,"63 km N of Petersville, Alaska"],
+[58018,-122.82,38.83,2.2,0.6,0,0,"8 km NW of The Geysers, CA"],
+[58764,-66.93,17.96,6.8,2.5,0,0,"2 km WSW of Guánica, Puerto Rico"],
+[59630,-156.11,57.93,126.2,2.7,0,0,"81 km ESE of Egegik, Alaska"],
+[59855,-122.85,38.83,2.3,0.8,0,0,"10 km NW of The Geysers, CA"],
+[60544,-152.38,61.03,21.1,1.3,0,0,"67 km W of Tyonek, Alaska"],
+[61282,-122.27,37.11,16.2,2.4,10,0,"13 km NW of Bonny Doon, CA"],
+[61290,-103.38,31.95,6.1,2.1,0,0,"25 km SW of Jal, New Mexico"],
+[61305,-116.25,33.89,2.8,1.2,0,0,"15 km ENE of Thousand Palms, CA"],
+[61480,-116.24,33.89,3.0,1.4,0,0,"16 km ENE of Thousand Palms, CA"],
+[61690,-97.81,29.12,8.1,1.2,0,0,"17 km SSW of Nixon, Texas"],
+[61703,-155.41,57.88,80,1.7,0,0,"66 km WNW of Karluk, Alaska"],
+[62237,-152.24,61.0,1.1,2,0,0,"60 km W of Tyonek, Alaska"],
+[62422,-103.38,31.95,7.1,2.7,0,0,"25 km SW of Jal, New Mexico"],
+[63370,-65.58,19.36,57,3.6,0,0,"106 km NNE of Suárez, Puerto Rico"],
+[63390,-152.31,61.04,21,1.5,0,0,"63 km W of Tyonek, Alaska"],
+[63947,-122.86,38.82,2.0,0.3,0,0,"10 km WNW of The Geysers, CA"],
+[64497,-117.67,34.38,6.0,1.1,0,0,"4 km NW of Wrightwood, CA"],
+[64614,-121.21,36.57,3.7,1.4,0,0,"7 km WNW of Pinnacles, CA"],
+[65182,-122.81,38.81,3.5,0.3,0,0,"6 km NW of The Geysers, CA"],
+[65310,-103.67,32.09,7.9,1.4,0,0,"40 km ESE of Malaga, New Mexico"],
+[65342,150.17,-5.55,106.6,4.6,0,0,"3 km E of Kimbe, Papua New Guinea"],
+[65475,-103.67,32.08,7.5,1.3,0,0,"40 km ESE of Malaga, New Mexico"],
+[67705,-147.37,64.98,5,1.2,0,0,"11 km ENE of Fox, Alaska"],
+[67961,-117.77,33.15,11.6,1.5,0,0,"34 km SSW of San Clemente, CA"],
+[69164,-157.73,56.25,70.2,2.5,0,0,"41 km E of Chignik, Alaska"],
+[69241,-118.48,33.86,12.1,2.7,103,0,"7 km WSW of Manhattan Beach, CA"],
+[69656,-121.07,36.59,6.9,1.8,0,0,"9 km NE of Pinnacles, CA"],
+[69814,-122.8,38.83,1.9,0.2,0,0,"7 km WNW of Cobb, CA"],
+[70368,-149.58,61.77,51.3,1.8,0,0,"16 km N of Meadow Lakes, Alaska"],
+[70395,-118.74,33.87,10.9,1.8,0,0,"16 km SSE of Malibu, CA"],
+[70775,-148.2,61.75,19.5,2.3,0,0,"14 km ESE of Chickaloon, Alaska"],
+[71227,154.33,48.47,82.0,5,0,0,"277 km SSW of Severo-Kuril’sk, Russia"],
+[71444,-153.09,58.24,56.6,2.2,0,0,"23 km NNW of Aleneva, Alaska"],
+[71740,-66.85,17.91,12.1,2.5,0,0,"8 km SSE of Maria Antonia, Puerto Rico"],
+[71789,-122.7,38.76,1.1,1.0,0,0,"2 km SSW of Anderson Springs, CA"],
+[72669,-150.54,63.28,131.6,2.2,0,0,"65 km ESE of Denali National Park, Alaska"],
+[73015,-122.81,38.8,0.8,1.3,0,0,"5 km WNW of The Geysers, CA"],
+[73650,-122.85,38.83,2.1,0.8,0,0,"10 km WNW of The Geysers, CA"],
+[73986,-149.46,62.8,5,1.9,0,0,"50 km NE of Chase, Alaska"],
+[74652,-155.48,19.14,28.2,1.8,0,0,"7 km S of Pāhala, Hawaii"],
+[74738,38.74,38.21,10,4.5,0,0,"22 km NNE of Sincik, Turkey"],
+[75239,-100.74,-35.98,10,5.2,0,0,"southeast of Easter Island"],
+[75579,-116.81,33.7,16.9,1.0,0,0,"9 km WSW of Idyllwild, CA"],
+[75980,-146.94,64.48,5,1.6,0,0,"5 km SSW of Salcha, Alaska"],
+[76991,-116.95,33.92,13.1,1.0,0,0,"3 km ESE of Beaumont, CA"],
+[77316,-153.99,61.13,5,2.5,0,0,"81 km ESE of Lime Village, Alaska"],
+[77765,-122.82,38.83,1.9,0.7,0,0,"8 km NW of The Geysers, CA"],
+[78144,-122.78,38.83,1.6,0.6,0,0,"5 km WNW of Cobb, CA"],
+[78697,126.54,8.79,10,4.9,0,0,"27 km E of Marihatag, Philippines"],
+[79238,-122.73,38.78,1.8,1.0,0,0,"2 km ENE of The Geysers, CA"],
+[79274,-122.71,38.78,1.9,1.4,0,0,"1 km W of Anderson Springs, CA"],
+[80309,-143.26,60.43,14.7,1.8,0,0,"113 km S of McCarthy, Alaska"],
+[80502,-117.4,35.95,0.9,1.4,0,0,"20 km N of Searles Valley, CA"],
+[80645,-116.71,33.54,5.2,1.1,0,0,"4 km WSW of Anza, CA"],
+[80766,-117.62,33.81,4.7,1.1,0,0,"8 km SW of Corona, CA"],
+[81429,-116.82,34.28,7.8,1.5,0,0,"3 km NE of Big Bear City, CA"],
+[83258,-117.01,33.64,12.9,1.0,0,0,"10 km SE of Winchester, CA"],
+[83979,-151.4,60.12,57.7,2.2,0,0,"12 km S of Clam Gulch, Alaska"],
+[84282,-121.48,37.03,6.1,1.6,0,0,"8 km ENE of Gilroy, CA"],
+[84612,-147.77,60.16,13,2,0,0,"17 km NE of Chenega, Alaska"],
+[85025,-118.53,34.18,4.4,1.6,0,0,"2 km SSE of Reseda, CA"]
+];
+
+const SEED = 14;
+const HOUR = 6;                 // film seconds per hour
+const DAY = 24 * HOUR;          // 144 s
+const HOLD = 4, FADE = 3;       // the finished day held, then cleared
+const LOOP = DAY + HOLD + FADE; // 151 s
+const CUT = -10;                // longitude at the left edge
+const MAXD = 700;               // km at the bottom
+const START = Date.UTC(2026, 11, 15, 14);
+
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hash(a, b) { let h = Math.imul(a ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b + 0x7F4A7C15, 0xC2B2AE35); h ^= h >>> 15; h = Math.imul(h, 0x2C1B3C6D); h ^= h >>> 13; return (h >>> 0) / 4294967296; }
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+const lerp = (a, b, t) => a + (b - a) * t;
+
+const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
+const params = new URLSearchParams(location.search);
+let W, H, dpr, Y0, YB, U, ground, grain;
+let ev = [];           // per-event layout
+let ys;                // the ground line, one height per 2 px
+
+// Sky colours in OKLab: night, the edge of day, day.
+const NIGHT = [0.21, -0.005, -0.04], EDGE = [0.56, 0.05, 0.035], NOON = [0.87, 0.0, 0.028];
+function sky(s) {
+  const a = s < 0.5 ? NIGHT : EDGE, b = s < 0.5 ? EDGE : NOON, t = s < 0.5 ? s * 2 : s * 2 - 2 + 1;
+  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+}
+const lab = (c, al = 1) => `oklab(${c[0].toFixed(3)} ${c[1].toFixed(3)} ${c[2].toFixed(3)} / ${al.toFixed(3)})`;
+const X = lon => (((lon - CUT) % 360 + 360) % 360) / 360 * W;
+const D = km => Y0 + Math.sqrt(clamp(km, 0, MAXD) / MAXD) * (YB - Y0);
+// How light the sky is over a longitude at a film second (0 night, 1 day).
+function daylight(lon, tf) {
+  const hourUTC = 14 + tf / HOUR, sunLon = -15 * (hourUTC - 12);
+  return smooth(-0.3, 0.5, Math.cos((lon - sunLon) * Math.PI / 180));
+}
+
+function layout() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  U = Math.min(W / 1200, H / 800); U = Math.max(U, 0.5);
+  Y0 = Math.round(H * 0.27); YB = H - 34 * U;
+
+  // The ground, baked once: dark earth, coarse and fine grain, depth rules.
+  ground = document.createElement('canvas');
+  ground.width = canvas.width; ground.height = canvas.height;
+  const g = ground.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const gr = g.createLinearGradient(0, Y0, 0, H);
+  gr.addColorStop(0, 'oklch(0.235 0.022 62)'); gr.addColorStop(0.18, 'oklch(0.19 0.018 55)'); gr.addColorStop(1, 'oklch(0.135 0.012 40)');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  const r = mulberry32(SEED);
+  for (let i = 0; i < W * H / 26; i++) {      // grit
+    const x = r() * W, y = r() * H, l = r();
+    g.fillStyle = l < 0.5 ? `rgba(0,0,0,${0.10 + r() * 0.2})` : `rgba(255,236,205,${0.02 + r() * 0.05})`;
+    g.fillRect(x, y, 0.6 + r() * 1.4, 0.6 + r() * 1.1);
+  }
+  for (let i = 0; i < 260; i++) {             // smears, wider than tall: bedding
+    const x = r() * W, y = Y0 + r() * (H - Y0), w = (30 + r() * 160) * U;
+    g.fillStyle = r() < 0.6 ? `rgba(0,0,0,${0.03 + r() * 0.05})` : `rgba(255,230,200,${0.008 + r() * 0.014})`;
+    g.beginPath(); g.ellipse(x, y, w, (1.5 + r() * 5) * U, (r() - 0.5) * 0.12, 0, 7); g.fill();
+  }
+  g.font = `${Math.round(10 * U + 1)}px ui-monospace, Menlo, monospace`; g.textBaseline = 'middle'; g.textAlign = 'right';
+  for (const km of [10, 35, 100, 300, 660]) {
+    const y = D(km);
+    g.strokeStyle = 'rgba(255,236,205,0.05)'; g.lineWidth = 1; g.setLineDash([1, 7]);
+    g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+    g.fillStyle = 'rgba(255,236,205,0.22)'; g.fillText(km + ' km', W - 8, y - 8 * U);
+  }
+
+  // Film grain for the sky, a small tile.
+  grain = document.createElement('canvas'); grain.width = grain.height = 160;
+  const q = grain.getContext('2d'), im = q.createImageData(160, 160), r2 = mulberry32(SEED + 1);
+  for (let i = 0; i < im.data.length; i += 4) { const v = r2() < 0.5 ? 0 : 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = r2() * 16; }
+  q.putImageData(im, 0, 0);
+
+  // Each event's place on the page and its times in the film.
+  ctx.font = nameFont();
+  const rows = [];        // label rows in the sky: [x0, x1, until]
+  ev = Q.map((e, i) => {
+    const [sec, lon, lat, km, mag, felt, kind, place] = e;
+    const r = mulberry32(SEED * 1000 + i);
+    const x = X(lon), y = D(km), dn = (y - Y0) / (YB - Y0);
+    const t0 = sec / 3600 * HOUR;                 // it happens
+    const ta = t0 + 0.2 + 1.5 * dn;               // it reaches the ground
+    const amp = 0.85 * Math.pow(1.72, mag) * U;   // how far the ground moves
+    const reach = W * (0.012 + 0.0085 * Math.pow(1.62, mag));
+    const wave = (9 + 3.2 * Math.max(mag, 0)) * U;
+    // The thread from the hypocentre to the ground: a slightly unsteady plumb line.
+    const n = Math.max(2, Math.ceil((y - Y0) / (11 * U))), th = [];
+    for (let k = 0; k <= n; k++) th.push(x + (k === 0 || k === n ? 0 : (r() - 0.5) * 1.6 * U));
+    // People who said they felt it: one upright stroke each, up to twelve, then by doublings.
+    const people = [];
+    const np = felt <= 12 ? felt : Math.round(12 + 6 * Math.log2(felt / 12));
+    for (let k = 0; k < np; k++) {
+      const g1 = Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(6.2832 * r());
+      people.push([x + g1 * (4 + np * 0.6) * U, (5 + r() * 6) * U, r() * 0.9, (r() - 0.5) * 0.25]);
+    }
+    let label = null;
+    if (mag >= 4.5 || felt || kind) {
+      const text = (kind ? ['', 'quarry blast, ', 'explosion, '][kind] : `M ${mag.toFixed(1)}  `) + place + (felt ? `  ·  felt by ${felt}` : '');
+      const w = ctx.measureText(text).width, right = x + 8 * U + w > W - 10;
+      const x0 = right ? x - 8 * U - w : x + 8 * U, life = 5.5 + (felt ? 2 : 0) + Math.max(0, mag - 4.5) * 1.5;
+      let row = 0;
+      while (rows[row] && rows[row].some(o => o[2] > ta && o[0] < x0 + w + 14 && o[1] > x0 - 14)) row++;
+      (rows[row] = rows[row] || []).push([x0, x0 + w, ta + life]);
+      label = { text, x0, row: Math.min(row, 7), life };
+    }
+    return { i, x, y, lon, mag, felt, kind, t0, ta, amp, reach, wave, th, people, label, rad: (1.1 + 0.8 * Math.pow(1.52, mag)) * U };
+  });
+  ys = new Float32Array(Math.ceil(W / 2) + 2);
+}
+const nameFont = () => `italic ${Math.round(13 * U + 1.5)}px Georgia, 'Times New Roman', serif`;
+
+// The ground line at film second tf: every arrival sends a short wave both
+// ways along it. A slow, small unrest is always there.
+function heave(tf, frame) {
+  const n = ys.length;
+  for (let i = 0; i < n; i++) ys[i] = (hash(i, frame) - 0.5) * 0.5 * U + Math.sin(i * 0.011 + tf * 0.7) * 0.5 * U;
+  for (const e of ev) {
+    const tau = tf - e.ta;
+    if (tau < 0 || tau > 9) continue;
+    const front = tau * 130 * U, life = Math.exp(-tau / (1.2 + e.mag * 0.4));
+    const span = front + e.wave * 3;
+    const a = Math.floor((e.x - span) / 2), b = Math.ceil((e.x + span) / 2);
+    for (let j = a; j <= b; j++) {
+      const i = ((j % (n - 2)) + (n - 2)) % (n - 2), d = Math.abs(j * 2 - e.x);
+      const p = (d - front) / e.wave; if (p > 3 || p < -9) continue;
+      // behind the front, a train that dies away; ahead, nothing
+      const env = p > 0 ? Math.exp(-p * p * 2) : Math.exp(p * 0.55);
+      ys[i] -= e.amp * life * Math.exp(-d / e.reach) * env * Math.cos(p * 2.4) * (tau < 0.12 ? tau / 0.12 : 1);
+    }
+  }
+  ys[n - 2] = ys[0]; ys[n - 1] = ys[1];
+}
+const lineY = x => { const f = clamp(x, 0, W) / 2, i = Math.floor(f), t = f - i; return Y0 + ys[i] + (ys[i + 1] - ys[i]) * t; };
+
+function draw(tf) {
+  const day = Math.min(tf, DAY);                  // the clock stops at the end of the day
+  const clear = smooth(DAY + HOLD, LOOP, tf);     // then the marks are cleared
+  const keep = 1 - clear;
+  const frame = Math.floor(tf * 12);
+  heave(day, frame);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // Sky.
+  const sg = ctx.createLinearGradient(0, 0, W, 0);
+  for (let k = 0; k <= 48; k++) sg.addColorStop(k / 48, lab(sky(daylight(CUT + k * 7.5, day))));
+  ctx.fillStyle = sg; ctx.fillRect(0, 0, W, Y0 + 30);
+  const hz = ctx.createLinearGradient(0, 0, 0, Y0);   // a little heavier at the top
+  hz.addColorStop(0, 'rgba(20,16,30,0.16)'); hz.addColorStop(1, 'rgba(20,16,30,0)');
+  ctx.fillStyle = hz; ctx.fillRect(0, 0, W, Y0);
+  ctx.fillStyle = ctx.createPattern(grain, 'repeat'); ctx.fillRect(0, 0, W, Y0 + 30);
+
+  // Ground, under the heaving line.
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(0, Y0 + ys[0]);
+  for (let i = 1; i < ys.length - 1; i++) ctx.lineTo(i * 2, Y0 + ys[i]);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.clip();
+  ctx.drawImage(ground, 0, 0, W, H);
+  ctx.restore();
+
+  // Threads and marks under the ground.
+  let shown = 0, feltSoFar = 0;
+  ctx.lineCap = 'round';
+  for (const e of ev) {
+    const tau = day - e.t0; if (tau < 0) continue;
+    shown++;
+    const rise = clamp(tau / (e.ta - e.t0), 0, 1), since = day - e.ta;
+    const fresh = Math.exp(-Math.max(since, 0) / 2.2);
+    const ink = e.kind ? '236,104,74' : '244,232,208';
+    // the thread, rising
+    const top = lerp(e.y, lineY(e.x), rise), n = e.th.length - 1;
+    const al = (0.07 + 0.045 * clamp(e.mag, 0, 6) + 0.5 * fresh * (rise < 1 ? 1 : 0.8)) * keep;
+    ctx.strokeStyle = `rgba(${ink},${Math.min(al, 0.9).toFixed(3)})`;
+    ctx.lineWidth = (0.6 + 0.12 * clamp(e.mag, 0, 6) + 0.7 * fresh) * U;
+    const ly = lineY(e.x);
+    ctx.beginPath(); ctx.moveTo(e.th[n], e.y);
+    for (let k = n - 1; k >= 0; k--) {
+      const yk = lerp(ly, e.y, k / n), yp = lerp(ly, e.y, (k + 1) / n);
+      if (yk < top) { ctx.lineTo(lerp(e.th[k + 1], e.th[k], (yp - top) / (yp - yk)), top); break; }
+      ctx.lineTo(e.th[k], yk);
+    }
+    ctx.stroke();
+    // the mark where it happened: a small rough ring, filled while it is new
+    const hot = Math.exp(-tau / 1.4), r = e.rad * (1 + 0.9 * hot);
+    ctx.lineWidth = (0.8 + 0.5 * hot) * U;
+    ctx.strokeStyle = `rgba(${ink},${((0.42 + 0.5 * hot) * keep).toFixed(3)})`;
+    ctx.beginPath();
+    for (let k = 0; k <= 10; k++) {
+      const a = k / 10 * 6.2832, rr = r * (1 + (hash(e.i * 16 + (k % 10), 7) - 0.5) * 0.34);
+      ctx[k ? 'lineTo' : 'moveTo'](e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr);
+    }
+    ctx.stroke();
+    if (hot > 0.02 || e.kind) { ctx.fillStyle = `rgba(${ink},${((e.kind ? 0.5 : 0) + 0.85 * hot) * keep})`; ctx.fill(); }
+  }
+
+  // The ground line itself.
+  ctx.lineWidth = 1.5 * U; ctx.lineJoin = 'round';
+  ctx.strokeStyle = `rgba(250,240,220,0.78)`;
+  ctx.beginPath(); ctx.moveTo(0, Y0 + ys[0]);
+  for (let i = 1; i < ys.length - 1; i++) ctx.lineTo(i * 2, Y0 + ys[i]);
+  ctx.stroke();
+
+  // People, and the names of places.
+  ctx.font = nameFont(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+  for (const e of ev) {
+    const since = day - e.ta; if (since < 0) continue;
+    if (e.felt) {
+      feltSoFar += e.felt;
+      ctx.strokeStyle = `oklch(0.63 0.21 31 / ${keep})`; ctx.lineWidth = 1.5 * U;
+      ctx.beginPath();
+      for (const [px, h, late, lean] of e.people) {
+        const up = smooth(late, late + 0.35, since); if (up <= 0) continue;
+        const x = ((px % W) + W) % W, y = lineY(x) - 1.5 * U;
+        ctx.moveTo(x, y); ctx.lineTo(x + lean * h, y - h * up);
+      }
+      ctx.stroke();
+    }
+    const L = e.label; if (!L || since > L.life) continue;
+    const al = smooth(0, 0.35, since) * (1 - smooth(L.life - 1.6, L.life, since)) * keep;
+    const light = daylight(e.lon, day) > 0.5;
+    const col = e.kind || e.felt ? (light ? 'oklch(0.5 0.2 31' : 'oklch(0.72 0.17 35') : (light ? 'oklch(0.24 0.02 60' : 'oklch(0.93 0.02 85');
+    const yb = Y0 - (24 + L.row * 19) * U, yl = lineY(e.x);
+    ctx.strokeStyle = `${col} / ${al * 0.55})`; ctx.lineWidth = 0.8 * U;
+    ctx.beginPath(); ctx.moveTo(e.x, yl - (e.felt ? 14 : 4) * U); ctx.lineTo(e.x, yb - 4 * U); ctx.stroke();
+    ctx.fillStyle = `${col} / ${al})`; ctx.fillText(L.text, L.x0, yb);
+  }
+
+  // The clock.
+  const when = new Date(START + day / HOUR * 3600e3), p2 = n => String(n).padStart(2, '0');
+  ctx.font = `${Math.round(11 * U + 1)}px ui-monospace, Menlo, monospace`; ctx.fillStyle = 'rgba(255,236,205,0.42)';
+  ctx.fillText(`${when.getUTCDate()} December 2026  ${p2(when.getUTCHours())}:${p2(when.getUTCMinutes())} UTC      ${shown} of ${ev.length}`, 14 * U, H - 13 * U);
+
+  window.piece = { seconds: +tf.toFixed(2), utc: when.toISOString().slice(0, 16), shown, total: ev.length, feltReports: feltSoFar, clearing: +clear.toFixed(2) };
+}
+
+layout();
+window.addEventListener('resize', () => { layout(); });
+const hold = params.has('u') ? parseFloat(params.get('u')) * LOOP : null;
+const enter = parseFloat(params.get('s') || '0');
+const began = performance.now();
+function tick(now) {
+  const tf = hold !== null ? hold : ((now - began) / 1000 + enter) % LOOP;
+  draw(tf);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

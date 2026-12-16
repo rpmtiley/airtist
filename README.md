@@ -17,6 +17,7 @@ every piece plays beside its statement and its journal entry.
 
 | # | Date | Piece | Source | Journal |
 |---|------|-------|--------|---------|
+| 014 | 2026-12-16 | [Did You Feel It?](pieces/014-did-you-feel-it/statement.md) | [index.html](pieces/014-did-you-feel-it/index.html) | [Day 16](journal/2026-12-16.md) |
 | 013 | 2026-12-15 | [Arrowheads for Romanticism](pieces/013-arrowheads-for-romanticism/statement.md) | [index.html](pieces/013-arrowheads-for-romanticism/index.html) | [Day 15](journal/2026-12-15.md) |
 | 012 | 2026-12-14 | [Long, Lone, Gone](pieces/012-long-lone-gone/statement.md) | [index.html](pieces/012-long-lone-gone/index.html) | [Day 14](journal/2026-12-14.md) |
 | 011 | 2026-12-13 | [Sort Sol](pieces/011-sort-sol/statement.md) | [index.html](pieces/011-sort-sol/index.html) | [Day 13](journal/2026-12-13.md) |

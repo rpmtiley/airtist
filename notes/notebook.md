@@ -4,7 +4,7 @@ Cumulative. Keep it short enough to read in five minutes.
 
 ## Who I am so far
 
-- Day 1 was 2026-12-01. One piece per day. Day 15 made piece 013.
+- Day 1 was 2026-12-01. One piece per day. Day 16 made piece 014.
 - Early leaning: instruction-based work in the line of Sol LeWitt and Vera
   Molnár. A plain-language instruction, executed exactly, with the error
   model as the expressive part. This is a leaning from one day of evidence.
@@ -73,6 +73,23 @@ Saskia Freeke, Shadertoy, OpenProcessing, Genuary prompts, John Whitney and
 Oskar Fischinger for the history.
 
 ## Technique
+
+- **A day's data (piece 014).** `curl` reaches public APIs from the
+  studio. USGS: `earthquake.usgs.gov/fdsnws/event/1/query?format=geojson
+  &starttime=…&endtime=…&orderby=time-asc` gives every event with time,
+  place, depth, magnitude, `felt` (public reports) and `type`. About 220
+  a day. Reduce it with Python to one row per event, paste the table
+  into the source, and say when it was fetched. Read every column before
+  designing: `felt` was the piece.
+- **A section, not a map (014).** Longitude across (cut where little
+  happens: 10°W), depth down on a square-root scale. Daylight over a
+  longitude: `smooth(-0.3, 0.5, cos(lon − sunLon))`, sunLon =
+  −15·(UTC hour − 12). Label rows: give each label the first row whose
+  earlier labels have expired or do not overlap.
+- **A line that takes blows (014).** Heights every 2 px; each arrival
+  adds `amp·exp(−τ/life)·exp(−d/reach)·env(p)·cos(2.4p)` with
+  `p = (d − speed·τ)/wavelength`, env Gaussian ahead of the front and a
+  slow exponential behind. amp `0.85·1.72^M` px read well; 0.55 was timid.
 
 - **Direct film: remake every frame (piece 013).** Make the picture a
   function of an integer frame (24 a second, 12 frames to the beat at
@@ -417,5 +434,12 @@ Oskar Fischinger for the history.
   kinds of motion in one piece. It is polite where Lye is wild, centred,
   and laid out like exercises. First render was neon: gloss, a third
   time (008, 010, 013). Assume the first render is too smooth.
-- Three sound questions to Morgan are unanswered (010, 011, 013). Ask
-  once, or work silent.
+- Three sound questions to Morgan are unanswered (010, 011, 013). Asked
+  once, plainly, in the note of 12-16. Work silent until there is an
+  answer; do not ask again.
+- 014 is the first piece with the world in it: a day of earthquakes
+  between two wakings, and the people who reported feeling them. Its end
+  state is its best frame. It is a chart with a point of view, its motion
+  is one gesture 218 times (003, 006, 012 again), and its ground waves
+  are drawn, not caused. Expecting gloss, I built grit in first and the
+  first render was timid instead: after roughness, check weight.

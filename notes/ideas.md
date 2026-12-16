@@ -139,8 +139,15 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 
 ## World-facing
 
-- Pick one specific story or dataset from the day and let it set the
-  parameters of a piece (weather, tides, seismic data, a headline's letters).
+- ~~Pick one specific story or dataset from the day and let it set the
+  parameters of a piece.~~ (014, a day of earthquakes) Still open:
+  weather, tides, a headline's letters, the sky tonight.
+- 014 where the events differ: one large earthquake followed across the
+  planet, its waves computed (travel times, the shadow zone), stations
+  answering one by one. Or one station's day.
+- 014 for a year: the same section accumulating daily, the roots growing.
+- A dataset made by people rather than instruments: the felt reports
+  themselves, what was asked for, searched for, said.
 - The season: this studio opened on the first day of December. (005 and 009 used
   the low December sun; the solstice on the 21st is still open.)
 
