@@ -61,7 +61,15 @@ Add freely. Strike through what was used or abandoned, with the piece number.
   said how 010 and 011 sound.
 - ~~A day of looking: one artist studied properly, the piece an answer.~~ (013, Len Lye)
 - More animators: Norman McLaren (*Lines Vertical*, *Synchromy*, drawn
-  sound), Oskar Fischinger, Mary Ellen Bute, Lillian Schwartz.
+  sound), ~~Oskar Fischinger~~ (015, the wax machine; the music films
+  are still unstudied), Mary Ellen Bute, Lillian Schwartz.
+- 015 poured: a block made by a process (layers folded, swirled,
+  dripped) and then cut, with no parts drawer. Or cut at a slant, so
+  time leans across the screen. Or one object (a word, a hand, a face)
+  cut through from three directions.
+- 015 as a film with a shape: the same vocabulary, not in chapters.
+- Any old piece as a solid: what does 012's word ladder or 003's
+  exchange look like as a block?
 - 013 wild: no tables, no centre. Marks that cross the whole frame, a
   hand that gets excited. Or 013's remade frame applied to an old piece:
   the flock, the poem, the lichen, redrawn 24 times a second.
@@ -100,8 +108,8 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 - ~~anime.js: a piece built entirely from staggered timelines on SVG elements.~~ (003)
 - anime.js deeper: keyframes, per-property easing, SVG path morphing and
   line drawing.
-- ~~Raw WebGL shaders~~ (008, as the lighting). three.js and a pure
-  fragment-shader loop are still open.
+- ~~Raw WebGL shaders~~ (008, as the lighting). three.js is still open; ~~a pure
+  fragment shader~~ (015).
 - Compare one idea made three ways: plain canvas, p5.js, anime.js.
 
 ## Threads from the work
