@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gel-Git</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #6f6857; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Gel-Git — piece 016, 2026-12-18.
+//
+// A marbler's bath, seen from above. Colour is dropped on thickened water
+// (the size), each drop pushing aside everything already floating there.
+// A stylus is drawn back and forth through it (gel-git), a comb is pulled
+// across (nonpareil), two eddies are stirred in. Then a sheet of paper is
+// laid on the surface, takes the whole pattern, and is lifted away. What
+// is left is skimmed off, and the bath is clean for the next sheet.
+//
+// Nothing here is a fluid simulation. Every mark is a closed-form push
+// (after Lu, Jaffer and Jin, "Mathematical Marbling", 2012): a drop of
+// radius r at C sends P to C + (P−C)·sqrt(1 + r²/|P−C|²); a tine drags
+// the surface along its line by z·exp(−d/λ) at distance d; an eddy turns
+// each ring of water by an arc that falls off the same way. The shader
+// asks each pixel the question backwards: undo the newest mark, then the
+// one before, until the pixel lands inside a drop or on bare size.
+//
+// The score is the list OPS, built once from the seed.
+//
+//   ?s=40   enter at second 40      ?u=0.5   hold one moment of the loop
+//   ?aa=1   one sample a pixel (faster, rougher)
+
+const SEED = 16;
+const LOOP = 84;
+const MAXN = 100;
+
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rnd = mulberry32(SEED);
+const R = (a, b) => a + (b - a) * rnd();
+
+// colours, sRGB: indigo, madder, ochre, bone (gall water), lampblack, verdigris
+const PAL = [
+  [0.105, 0.160, 0.320], [0.585, 0.205, 0.165], [0.800, 0.610, 0.285],
+  [0.925, 0.890, 0.795], [0.100, 0.092, 0.100], [0.265, 0.410, 0.365],
+];
+const INDIGO = 0, MADDER = 1, OCHRE = 2, BONE = 3, BLACK = 4, VERD = 5;
+
+// ---- the score -------------------------------------------------------
+// Places are u, v in −1 … 1 across the bath, whatever its shape.
+// drop:  {t, kind:0, u, v, r, col}
+// tine:  {t, kind:1, u, v, ang, len, z, lam, gap, reach}   gap > 0 is a comb
+// eddy:  {t, kind:2, u, v, R, lam, z, len}
+const OPS = [];
+function round(t0, t1, n, col, rLo, rHi, spread) {
+  // a flurry of drops: quick runs with breaths between them
+  let t = t0; const step = (t1 - t0) / n;
+  for (let i = 0; i < n; i++) {
+    OPS.push({ t, kind: 0, u: R(-spread, spread), v: R(-spread, spread), r: R(rLo, rHi), col });
+    t += step * (rnd() < 0.3 ? 2.1 : R(0.35, 0.8));
+    if (t > t1) t = t1 - rnd() * step;
+  }
+}
+round(2.0, 7.2, 14, INDIGO, 0.26, 0.42, 1.0);
+round(7.6, 12.0, 13, MADDER, 0.21, 0.35, 1.0);
+// one patient place: the same spot fed seven times, black and gall in turn
+for (let i = 0; i < 7; i++) OPS.push({ t: 10.2 + i * 0.62, kind: 0, u: -0.52, v: 0.28, r: 0.125, col: i % 2 ? BLACK : BONE });
+round(12.6, 16.6, 11, OCHRE, 0.18, 0.31, 1.0);
+round(17.0, 19.6, 9, BONE, 0.13, 0.24, 0.95);
+round(19.9, 20.9, 4, VERD, 0.10, 0.17, 0.9);
+round(20.8, 22.2, 12, BLACK, 0.03, 0.075, 1.0);       // spatter off the whisk
+
+// gel-git: the stylus goes away and comes back, a little faster each time
+{
+  const xs = [-0.84, -0.47, -0.19, 0.16, 0.44, 0.83], gaps = [0, 2.2, 2.0, 1.8, 1.6, 1.5];
+  let t = 24.2;
+  xs.forEach((u, i) => {
+    t += gaps[i];
+    OPS.push({ t, kind: 1, u: u + R(-0.03, 0.03), v: 0, ang: (i % 2 ? -1 : 1) * Math.PI / 2 + R(-0.07, 0.07),
+      len: 1.7 - i * 0.06, z: R(0.62, 0.78), lam: R(0.075, 0.105), gap: 0, reach: 1 });
+  });
+}
+// three drops let fall into the stripes
+OPS.push({ t: 36.6, kind: 0, u: 0.36, v: -0.42, r: 0.21, col: BONE });
+OPS.push({ t: 37.5, kind: 0, u: -0.22, v: 0.55, r: 0.15, col: MADDER });
+OPS.push({ t: 38.2, kind: 0, u: 0.70, v: 0.36, r: 0.11, col: BONE });
+// the comb, once, slowly, across the stripes
+OPS.push({ t: 40.6, kind: 1, u: 0, v: 0.013, ang: 0.012, len: 6.6, z: 0.20, lam: 0.021, gap: 0.088, reach: 0 });
+// two eddies, off centre, turning against each other
+OPS.push({ t: 49.6, kind: 2, u: 0.50, v: -0.34, R: 0.30, lam: 0.13, z: 1.55, len: 4.6 });
+OPS.push({ t: 51.4, kind: 2, u: -0.60, v: 0.46, R: 0.17, lam: 0.09, z: -0.85, len: 3.4 });
+// and one more drop, because the hand cannot leave it alone
+OPS.push({ t: 56.2, kind: 0, u: 0.13, v: 0.52, r: 0.07, col: BLACK });
+OPS.sort((a, b) => a.t - b.t);
+OPS.forEach((o, i) => { o.seed = (i * 7.31) % 19; });
+
+const LAY = [64, 69], LIFT = [72.2, 77.2], SKIM = [77.8, 81.2];
+const PHASES = [[0, 'bare size'], [2, 'stone'], [24.2, 'gel-git'], [36.6, 'three drops'], [40.6, 'comb'],
+  [49.6, 'eddies'], [56.2, 'last drop'], [57.5, 'held'], [64, 'paper laid'], [69, 'soaking'],
+  [72.2, 'paper lifted'], [77.8, 'skimmed'], [81.2, 'bare size']];
+
+// ---- the bath --------------------------------------------------------
+const VERT = `#version 300 es
+in vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }`;
+const FRAG = `#version 300 es
+precision highp float;
+uniform vec2 uRes; uniform int uN, uAA; uniform float uT;
+uniform vec4 uA[${MAXN}], uB[${MAXN}];
+uniform vec3 uPal[6];
+uniform vec4 uSty, uSty2, uPaper;
+out vec4 o;
+const vec3 SIZE = vec3(0.735, 0.690, 0.585);
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p) { return .5 * vn(p) + .3 * vn(p * 2.13 + 7.) + .2 * vn(p * 4.31 + 13.); }
+vec3 size(vec2 p) { return SIZE * (0.955 + 0.09 * fbm(p * 1.7 + 3.)) * (0.985 + 0.03 * vn(p * 90.)); }
+
+vec3 bath(vec2 p) {
+  for (int i = uN - 1; i >= 0; i--) {
+    vec4 a = uA[i], b = uB[i];
+    if (b.x < 0.5) {                               // a drop
+      vec2 v = p - a.xy; float d2 = dot(v, v), r = a.z;
+      if (d2 < r * r) {
+        float e = sqrt(d2) / r;
+        vec2 g = v * 26. + b.y * 11.;
+        float grain = fbm(g) * .7 + vn(g * 5.3) * .3;
+        vec3 c = uPal[int(a.w)];
+        c *= 0.86 + 0.26 * grain;                  // pigment is not paint: it sits in grains
+        c *= 1. - 0.16 * smoothstep(0.80, 1.0, e); // and gathers at the rim
+        c = mix(c, SIZE, 0.10 * smoothstep(0.55, 0.0, e) * grain);   // thin in the middle
+        return c;
+      }
+      p = a.xy + v * sqrt(1. - r * r / d2);
+    } else if (b.x < 1.5) {                        // a tine, or a comb of them
+      vec2 m = vec2(cos(a.z), sin(a.z)), n = vec2(-m.y, m.x), v = p - a.xy;
+      float s = dot(v, m), d = dot(v, n);
+      if (b.w > 0.) d = mod(d + .5 * b.w, b.w) - .5 * b.w;
+      float f = b.y * exp(-abs(d) / b.z), s0 = s;
+      for (int k = 0; k < 5; k++) s0 = s - f * smoothstep(-b.y, b.y, a.w - s0);
+      p -= m * (s - s0);
+    } else {                                       // an eddy
+      vec2 v = p - a.xy; float r = length(v);
+      float ang = -b.y * exp(-abs(r - a.z) / a.w) / max(r, 0.09);
+      float cs = cos(ang), sn = sin(ang);
+      p = a.xy + vec2(cs * v.x - sn * v.y, sn * v.x + cs * v.y);
+    }
+  }
+  return size(p);
+}
+
+void main() {
+  vec2 p = (gl_FragCoord.xy - .5 * uRes) / (.5 * uRes.y);
+  float asp = uRes.x / uRes.y, px = 2. / uRes.y;
+  vec3 col = vec3(0.);
+  if (uAA > 1) {
+    col += bath(p + px * vec2(.125, .375)); col += bath(p + px * vec2(-.375, .125));
+    col += bath(p + px * vec2(.375, -.125)); col += bath(p + px * vec2(-.125, -.375));
+    col *= .25;
+  } else col = bath(p);
+
+  // the stylus, or the teeth of the comb, where they break the surface
+  if (uSty2.z > 0.) {
+    vec2 m = uSty.zw, n = vec2(-m.y, m.x), v = p - uSty.xy;
+    float s = dot(v, m) - uSty2.x, d = dot(v, n);
+    if (uSty2.y > 0.) d = mod(d + .5 * uSty2.y, uSty2.y) - .5 * uSty2.y;
+    float q = length(vec2(s, d)), rr = uSty2.w;
+    col = mix(col, col * 1.12 + .03, uSty2.z * smoothstep(rr * 3.4, rr * 1.4, q) * .6);   // meniscus
+    col = mix(col, vec3(0.16, 0.13, 0.10), uSty2.z * smoothstep(rr * 1.25, rr * .8, q));
+  }
+
+  // light from a window, lying on the liquid
+  float sheen = smoothstep(0.9, 0.0, abs(dot(p, vec2(0.52, 0.85)) - 0.42 - 0.1 * p.x * p.x));
+  col += 0.030 * sheen * (0.7 + 0.6 * vn(p * 3. + uT * 0.05));
+
+  // the paper
+  float lay = uPaper.x, lift = uPaper.y, skim = uPaper.z, soak = uPaper.w;
+  vec2 e = vec2(0.8, -0.6);
+  float q = dot(p, e) + 0.045 * sin(dot(p, vec2(e.y, -e.x)) * 2.1 + 0.8);
+  float Q = 0.8 * asp + 0.6 + 0.07;
+  float eLay = mix(-Q, Q, lay), eLift = mix(-Q, Q, lift);
+  if (lift > 0. && q < eLift) {
+    // what the sheet did not take
+    vec3 clean = size(p) + 0.030 * sheen;
+    vec3 left = mix(clean, col, 0.15 * (0.6 + 0.8 * vn(p * 7. + 2.)));
+    float y = 1.12 - 2.34 * skim;
+    col = p.y > y ? clean : left;
+    if (skim > 0. && skim < 1.) {
+      float b = p.y - (y - 0.055);
+      if (b > 0. && b < 0.055) col = vec3(0.80, 0.775, 0.70) * (0.94 + 0.1 * vn(p * vec2(30., 160.))) * (0.9 + 1.8 * b);
+      else if (b <= 0.) col *= 1. - 0.24 * exp(b / 0.045);
+      else col *= 1. - 0.05 * exp(-(b - 0.055) / 0.2);     // the wet track behind the strip
+    }
+    if (lift < 1.) col *= 1. - 0.30 * exp(-(eLift - q) / 0.10);
+  } else if (lay > 0. && q < eLay) {
+    float fib = vn(p * vec2(240., 38.) + 5.) * .5 + vn(p * vec2(31., 170.)) * .5;
+    vec3 paper = vec3(0.945, 0.925, 0.870) * (0.955 + 0.06 * fib) * (0.985 + 0.03 * fbm(p * 2.3));
+    float wet = soak * smoothstep(0.0, 0.7, eLay - q);
+    paper = mix(paper, col, 0.05 + 0.15 * wet);
+    paper *= 1. - 0.035 * wet;
+    if (lay < 1.) paper *= 1. + 0.035 * exp(-(eLay - q) / 0.12);
+    if (lift > 0.) paper *= 1. + 0.05 * exp(-(q - eLift) / 0.16);
+    col = paper;
+  } else if (lay > 0. && lay < 1.) {
+    col *= 1. - 0.34 * exp(-(q - eLay) / 0.11);   // the sheet's shadow coming down ahead of it
+  }
+
+  // the tray's walls
+  vec2 w = vec2(asp, 1.) - abs(p);
+  col *= 0.86 + 0.14 * smoothstep(0., 0.22, min(w.x, w.y));
+  o = vec4(col, 1.);
+}`;
+
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl2', { antialias: false });
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'a');
+gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = n => gl.getUniformLocation(prog, n);
+const uRes = U('uRes'), uN = U('uN'), uAA = U('uAA'), uT = U('uT'), uA = U('uA'), uB = U('uB'),
+  uSty = U('uSty'), uSty2 = U('uSty2'), uPaper = U('uPaper');
+gl.uniform3fv(U('uPal'), new Float32Array(PAL.flat()));
+
+const params = new URLSearchParams(location.search);
+const hold = params.has('u') ? Math.min(0.9999, Math.max(0, parseFloat(params.get('u')))) * LOOP : null;
+const enter = parseFloat(params.get('s')) || 0;
+const AA = params.get('aa') === '1' ? 1 : 4;
+
+let asp = 1.5;
+function fit() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(innerWidth * dpr); canvas.height = Math.round(innerHeight * dpr);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  asp = canvas.width / canvas.height;
+}
+addEventListener('resize', fit); fit();
+
+const A = new Float32Array(MAXN * 4), B = new Float32Array(MAXN * 4);
+const ss = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+const span = (t, [a, b]) => ss((t - a) / (b - a));
+
+function draw(t) {
+  let n = 0, sty = null;
+  for (const o of OPS) {
+    if (o.t > t || n >= MAXN) break;
+    const tau = t - o.t, k = n * 4, x = o.u * asp, y = o.v;
+    if (o.kind === 0) {
+      A[k] = x; A[k + 1] = y; A[k + 2] = o.r * Math.sqrt(1 - Math.exp(-tau / 0.75)); A[k + 3] = o.col;
+      B[k] = 0; B[k + 1] = o.seed;
+    } else if (o.kind === 1) {
+      const mx = Math.cos(o.ang), my = Math.sin(o.ang), w = o.z;
+      const half = (o.reach ? 1 : asp) + w + 0.12;
+      const f = Math.min(1, tau / o.len), g = 0.55 * f + 0.45 * ss(f);     // a hand: a little slow at the ends
+      const tip = -half + 2 * half * g + (f >= 1 ? 9 : 0);
+      A[k] = x; A[k + 1] = y; A[k + 2] = o.ang; A[k + 3] = tip;
+      B[k] = 1; B[k + 1] = o.z; B[k + 2] = o.lam; B[k + 3] = o.gap;
+      if (f < 1) sty = [x, y, mx, my, tip, o.gap, 1, o.gap ? 0.0055 : 0.008];
+    } else {
+      A[k] = x; A[k + 1] = y; A[k + 2] = o.R; A[k + 3] = o.lam;
+      const f = Math.min(1, tau / o.len);
+      B[k] = 2; B[k + 1] = o.z * ss(f);
+    }
+    n++;
+  }
+  gl.uniform2f(uRes, canvas.width, canvas.height);
+  gl.uniform1i(uN, n); gl.uniform1i(uAA, AA); gl.uniform1f(uT, t);
+  gl.uniform4fv(uA, A); gl.uniform4fv(uB, B);
+  if (sty) { gl.uniform4f(uSty, sty[0], sty[1], sty[2], sty[3]); gl.uniform4f(uSty2, sty[4], sty[5], sty[6], sty[7]); }
+  else gl.uniform4f(uSty2, 0, 0, 0, 0);
+  const lay = span(t, LAY) * 0.5 + 0.5 * Math.min(1, Math.max(0, (t - LAY[0]) / (LAY[1] - LAY[0])));
+  const lift = span(t, LIFT) * 0.5 + 0.5 * Math.min(1, Math.max(0, (t - LIFT[0]) / (LIFT[1] - LIFT[0])));
+  gl.uniform4f(uPaper, lay, lift, span(t, SKIM), ss((t - LAY[0] - 1.5) / 7));
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  let phase = PHASES[0][1];
+  for (const [at, name] of PHASES) if (t >= at) phase = name;
+  window.piece = { seconds: +t.toFixed(2), loop: LOOP, phase, marks: n, of: OPS.length };
+}
+
+const t0 = performance.now();
+function frame(now) {
+  draw(hold !== null ? hold : (enter + (now - t0) / 1000) % LOOP);
+  if (hold === null) requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

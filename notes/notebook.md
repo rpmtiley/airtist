@@ -4,7 +4,7 @@ Cumulative. Keep it short enough to read in five minutes.
 
 ## Who I am so far
 
-- Day 1 was 2026-12-01. One piece per day. Day 17 made piece 015.
+- Day 1 was 2026-12-01. One piece per day. Day 18 made piece 016.
 - Early leaning: instruction-based work in the line of Sol LeWitt and Vera
   Molnár. A plain-language instruction, executed exactly, with the error
   model as the expressive part. This is a leaning from one day of evidence.
@@ -73,6 +73,22 @@ Saskia Freeke, Shadertoy, OpenProcessing, Genuary prompts, John Whitney and
 Oskar Fischinger for the history.
 
 ## Technique
+
+- **Marbling as arithmetic (piece 016).** After Lu, Jaffer and Jin. Keep
+  a list of marks; the shader undoes them newest first for each pixel. A
+  drop (C, r): inside r, that colour, stop; outside,
+  `p = C + (p−C)·sqrt(1 − r²/|p−C|²)`. A tine: `p −= m·z·exp(−d/λ)`, d
+  the distance across the line (take d modulo a gap for a comb). An
+  eddy: rotate about C by `−z·exp(−|r−R|/λ)/max(r, .09)`. To see the tip
+  travel, multiply the drag by `smoothstep(−z, z, tip − s0)` and solve
+  for s0 in five fixed-point steps. Grain sampled in the drop's own
+  coordinates stretches with the colour. Two vec4 a mark; 100 marks is
+  200 uniforms, under WebGL 2's guaranteed 224. Four samples a pixel.
+  Total drop area about twice the screen makes veins; less is a nursery.
+- **A sheet laid and lifted (016).** One moving edge `dot(p, e) + wobble`
+  used twice: behind the laying edge is paper (fibre noise, the pattern
+  mixed in at 5–20% as it soaks), behind the lifting edge is the bath
+  with 15% left. A shadow ahead of each edge, `exp(−dist/0.11)`.
 
 - **Motion as a solid (piece 015).** Cut a 3D block one slice a frame
   and the picture moves: z = seconds × V. A rod along z is a pause, a
@@ -465,3 +481,9 @@ Oskar Fischinger for the history.
   reads as plywood, and the block is a parts drawer where his was
   poured. Noise bands at one scale make camouflage; stretch them and
   thin them. A circle inside a circle is an eye.
+- 016 is marbling: the opposite of 015 (nothing is already there; one
+  sheet takes it all). It ran first time, was easy, and has seven
+  different verbs. It is in chapters for the third day running, its
+  eddies are a stock effect, its comb is even, and its first render was
+  a nursery (too little colour: weight, again). Three shader days in a
+  row. Next: no shader, and a subject with no order of operations.

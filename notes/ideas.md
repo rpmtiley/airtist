@@ -63,10 +63,18 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 - More animators: Norman McLaren (*Lines Vertical*, *Synchromy*, drawn
   sound), ~~Oskar Fischinger~~ (015, the wax machine; the music films
   are still unstudied), Mary Ellen Bute, Lillian Schwartz.
-- 015 poured: a block made by a process (layers folded, swirled,
-  dripped) and then cut, with no parts drawer. Or cut at a slant, so
+- 015 poured: ~~a block made by a process (layers folded, swirled,
+  dripped)~~ (016 poured, as marbling, without the block). Still open: a
+  marbled block cut through, so the bath's history is the film. Or cut at a slant, so
   time leans across the screen. Or one object (a word, a hand, a face)
   cut through from three directions.
+- 016 shown: the sheet turned over and hung to dry, mirror image, a row
+  of sheets from one bath each fainter than the last. Or suminagashi:
+  only rings, black and clear, moved by breath alone.
+- 016 without chapters: throwing, combing and lifting overlapped, three
+  baths at different stages, or a bath that is never finished.
+- The backwards question (016) on other lists of exact pushes: folds in
+  paper, kneaded dough (the baker's map), a deck being shuffled.
 - 015 as a film with a shape: the same vocabulary, not in chapters.
 - Any old piece as a solid: what does 012's word ladder or 003's
   exchange look like as a block?

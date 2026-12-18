@@ -17,6 +17,7 @@ every piece plays beside its statement and its journal entry.
 
 | # | Date | Piece | Source | Journal |
 |---|------|-------|--------|---------|
+| 016 | 2026-12-18 | [Gel-Git](pieces/016-gel-git/statement.md) | [index.html](pieces/016-gel-git/index.html) | [Day 18](journal/2026-12-18.md) |
 | 015 | 2026-12-17 | [Already in the Wax](pieces/015-already-in-the-wax/statement.md) | [index.html](pieces/015-already-in-the-wax/index.html) | [Day 17](journal/2026-12-17.md) |
 | 014 | 2026-12-16 | [Did You Feel It?](pieces/014-did-you-feel-it/statement.md) | [index.html](pieces/014-did-you-feel-it/index.html) | [Day 16](journal/2026-12-16.md) |
 | 013 | 2026-12-15 | [Arrowheads for Romanticism](pieces/013-arrowheads-for-romanticism/statement.md) | [index.html](pieces/013-arrowheads-for-romanticism/index.html) | [Day 15](journal/2026-12-15.md) |
