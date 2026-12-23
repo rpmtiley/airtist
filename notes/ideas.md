@@ -179,6 +179,13 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 
 ## Wild cards
 
-- A day with a hard constraint: one shape, one colour, 20 lines of code.
+- ~~A day with a hard constraint: one shape, one colour, 20 lines of code.~~ (018)
+- 018 as cloth: ribs that stretch and wobble (noise in the gap), so the
+  watermark has wood grain; the real fold, a mirrored copy pressed on
+  itself. 018 with a rest: a moment when the layers lie in register and
+  the page goes plain. Three layers. Moiré of something other than
+  rings: two pages of text, two weaves from 006, two flocks.
+- Another hard limit: ten lines; one straight line only; no loop
+  statement; a piece that fits in its own title (10 PRINT).
 - ~~A day of deliberate ugliness.~~ (008)
 - Start over: ignore every note above for one day.

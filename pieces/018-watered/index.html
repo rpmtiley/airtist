@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watered</title>
+<!-- Piece 018, 2026-12-23. One shape (the circle), one ink, twenty lines.
+     Two sets of rings, the second 2% wider and a few ribs off-register.
+     ?s=N enters the 90-second loop at second N; ?u=0..1 holds one moment. -->
+<style>html,body{margin:0;height:100%;background:#ece6d8;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas></canvas>
+<script>
+const c = document.querySelector('canvas'), x = c.getContext('2d'), q = new URLSearchParams(location.search)
+const L = 90, t0 = performance.now() / 1e3 - (+q.get('s') || 0), S = Math.sin
+function draw() {
+  const T = q.has('u') ? q.get('u') * L : (performance.now() / 1e3 - t0) % L, a = 2 * Math.PI * T / L
+  const d = Math.min(devicePixelRatio, 2), w = c.width = innerWidth * d, h = c.height = innerHeight * d
+  const m = Math.min(w, h), g = m / 150, far = Math.hypot(w, h)
+  x.fillStyle = '#ece6d8'; x.fillRect(0, 0, w, h); x.strokeStyle = 'oklch(0.27 0.06 265)'
+  for (const i of [0, 1]) {
+    const e = 1 + i * 0.02, k = i * g * (7 + 5 * S(3 * a)), C = Math.cos
+    const px = w / 2 + w * 0.42 * S(a) + k * C(2 * a), py = h / 2 + h * 0.8 * S(2 * a + 1) + k * S(2 * a)
+    const D = Math.hypot(px - w / 2, py - h / 2), n0 = Math.max(0, Math.ceil((D - far / 2) / (g * e)))
+    x.lineWidth = g * e * 0.32; x.beginPath()
+    for (let r = (n0 + .5) * g * e; r < D + far / 2; r += g * e) { x.moveTo(px + r, py); x.arc(px, py, r, 0, 7) }
+    x.stroke()
+  }
+  window.piece = { second: +T.toFixed(2), loop: L }
+  requestAnimationFrame(draw)
+}
+draw()
+</script>
