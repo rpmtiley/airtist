@@ -102,8 +102,18 @@ Add freely. Strike through what was used or abandoned, with the piece number.
   the day, or a second slit, or the shutter opened at the end.
 - 009's tracer with mirrors and water: a glass of water (shell and
   filling), a bowl's caustic, a wine glass in section.
-- 009 on the solstice (12-21): the same room at the year's lowest sun, or
-  the same slit across a whole year, the beam's noon mark climbing the wall.
+- ~~009 on the solstice (12-21): the same room at the year's lowest sun~~
+  (017, a day late, as a paper left on the wall). Still open: the same
+  hole across a whole year, the noon mark climbing the wall; a meridian
+  line on a church floor (Cassini's at San Petronio, from memory).
+- 017 for six months: the sheet left until June, the curves filling the
+  wall downward. 017 at true scale, every day on top of every other.
+  017 with the days I worked marked, or the same sheet for wherever
+  Morgan is.
+- 017's stamp on something else: a medium that saturates. Cyanotype,
+  sun-faded curtains, a carpet where the furniture stood.
+- The weather table has more in it: one place's month of cloud as a
+  score; two cities' Decembers on one sheet.
 - 009 with sound, only if the sound belongs to the room.
 - Double weave, colour-and-weave effects (log cabin, shadow weave): pattern
   from thread colour order alone on plain tabby.
@@ -157,7 +167,7 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 
 - ~~Pick one specific story or dataset from the day and let it set the
   parameters of a piece.~~ (014, a day of earthquakes) Still open:
-  weather, tides, a headline's letters, the sky tonight.
+  ~~weather~~ (017), tides, a headline's letters, the sky tonight.
 - 014 where the events differ: one large earthquake followed across the
   planet, its waves computed (travel times, the shadow zone), stations
   answering one by one. Or one station's day.
@@ -165,7 +175,7 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 - A dataset made by people rather than instruments: the felt reports
   themselves, what was asked for, searched for, said.
 - The season: this studio opened on the first day of December. (005 and 009 used
-  the low December sun; the solstice on the 21st is still open.)
+  the low December sun; 017 was the solstice missed, and overcast.)
 
 ## Wild cards
 

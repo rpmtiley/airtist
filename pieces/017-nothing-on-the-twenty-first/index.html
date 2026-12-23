@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nothing on the Twenty-First</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0c0b0a; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// 017 — Nothing on the Twenty-First
+//
+// The dark room of piece 009, with its one hole in the shutter of a south
+// window. A sheet of photographic paper is pinned to the far wall and left
+// there from the first of December to the twenty-second. The hole throws
+// the roofs and the sky onto it upside down, and the paper darkens slowly
+// wherever light falls. All twenty-two days cross it at once: one sun for
+// each day, lit only while that day's sun was really out.
+//
+// Plain canvas, no library, no shader. Seed 22.
+//   ?s=40   enter at second 40        ?u=0.9  hold one moment of the loop
+
+'use strict';
+const SEED = 22;
+const LOOP = 84;                 // seconds
+const DAWN = 4, DUSK = 64;       // the day crosses between these seconds
+const OPEN = 67;                 // the shutter is opened
+const AWAY = 80;                 // the sheet is taken down
+const T0 = 7.6, T1 = 16.4;       // hours UTC shown between DAWN and DUSK
+const LAT = 52.208, LON = 0.112; // Cambridge
+const DAY1 = 335;                // 1 December is day 335 of 2026
+const STEP = 1 / 60;
+
+// Tenths of each hour with sunshine, 07:00 to 17:00 UTC, one row a day,
+// 1 to 22 December 2026, at 52.208 N 0.112 E. Open-Meteo forecast API
+// (hourly sunshine_duration, past days), fetched 2026-12-22 about 21:00
+// EST. It is a weather model's account, not a sunshine recorder's.
+const SUN = [
+  [0,0,0,0,0,0,0,0,0,0], [0,0,0,0,0,0,0,0,0,0], [0,0,0,0,0,0,0,0,0,0],
+  [0,0,0,0,0,0,0,0,0,0], [0,0,0,1,0,0,0,0,0,0], [0,0,0,0,0,0,0,0,0,0],
+  [0,0,0,0,0,0,0,0,0,0], [0,0,0,0,0,5,0,0,0,0], [0,5,0,0,0,0,0,0,0,0],
+  [0,0,0,10,0,0,0,0,0,0], [0,4,10,10,10,10,10,10,1,0], [0,0,0,0,0,0,0,0,0,0],
+  [0,0,8,10,10,9,0,0,0,0], [0,0,0,0,0,10,0,0,0,0], [0,0,0,1,0,0,0,0,0,0],
+  [0,0,0,0,0,0,0,0,0,0], [0,0,0,10,10,0,0,0,0,0], [0,0,0,0,7,10,0,8,2,0],
+  [0,1,10,0,2,0,0,0,0,0], [0,0,0,0,0,0,0,0,0,0], [0,0,0,0,0,0,0,0,0,0],
+  [0,3,10,10,3,10,7,10,2,0],
+];
+const DAYS = SUN.length;
+
+// ---------- small tools
+const rad = Math.PI / 180;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t;
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hash(a, b) { let h = Math.imul(a + 374761393, 668265263) ^ Math.imul(b + 1274126177, 2246822519) ^ SEED; h = Math.imul(h ^ h >>> 13, 3266489917); return ((h ^ h >>> 16) >>> 0) / 4294967296; }
+
+// ---------- the sun (NOAA's short series; refraction left out)
+function sunAt(day, hr) {
+  const g = 2 * Math.PI / 365 * (DAY1 + day - 1 + (hr - 12) / 24);
+  const eot = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const H = 15 * rad * (hr + eot / 60 + LON / 15 - 12);
+  const sl = Math.sin(LAT * rad), cl = Math.cos(LAT * rad), sd = Math.sin(dec), cd = Math.cos(dec);
+  const south = cd * Math.cos(H) * sl - sd * cl, west = cd * Math.sin(H), up = sl * sd + cl * cd * Math.cos(H);
+  // through the hole onto the far wall: x across, y below the hole
+  return { x: west / south, y: up / south, alt: Math.asin(up) / rad, dec: dec / rad };
+}
+
+// ---------- each day's sunshine as runs of minutes. The tenths of each
+// hour are the record; where in the hour they fall is invented.
+const RUNS = SUN.map((row, d) => {
+  const runs = [];
+  row.forEach((tenths, k) => {
+    if (!tenths) return;
+    const f = tenths / 10, n = f >= 1 || f < 0.3 ? 1 : 1 + (hash(d, k) < 0.5 ? 1 : 0), seg = 1 / n;
+    for (let j = 0; j < n; j++) {
+      const len = f * seg, off = hash(d * 31 + j, k + 77) * (seg - len), a = 7 + k + j * seg + off;
+      runs.push(a, a + len);
+    }
+  });
+  return runs;
+});
+const RAMP = 0.03;   // hours a cloud's edge takes
+function shine(d, hr) {
+  const r = RUNS[d]; let s = 0;
+  for (let i = 0; i < r.length; i += 2) s += clamp(Math.min(hr - r[i], r[i + 1] - hr) / RAMP + 0.5);
+  return Math.min(1, s);
+}
+const sunHours = SUN.flat().reduce((a, b) => a + b, 0) / 10;
+const daysWithSun = SUN.filter(r => r.some(v => v)).length;
+
+// ---------- the roofs across the court, invented, as heights above the horizon
+const ROOFN = 900, roof = new Float32Array(ROOFN + 1);
+(function buildRoofs() {
+  const R = mulberry32(SEED);
+  const put = (a, b, f) => { for (let i = Math.max(0, Math.floor(a * ROOFN)); i <= Math.min(ROOFN, Math.ceil(b * ROOFN)); i++) { const u = (i / ROOFN - a) / (b - a); if (u >= 0 && u <= 1) roof[i] = Math.max(roof[i], f(u)); } };
+  let x = -0.03;
+  while (x < 1.03) {
+    const w = 0.045 + R() * 0.085, h = 0.034 + R() * 0.034, kind = R();
+    if (kind < 0.6) { const p = 0.016 + R() * 0.026; put(x, x + w, u => h + p * (1 - Math.abs(2 * u - 1))); }
+    else put(x, x + w, () => h + 0.008);
+    const stacks = 1 + (R() < 0.55 ? 1 : 0);
+    for (let s = 0; s < stacks; s++) { const cx = x + w * (0.15 + 0.7 * R()), cw = 0.0045 + R() * 0.004, top = h + 0.04 + R() * 0.03; put(cx - cw, cx + cw, () => top); put(cx - cw * 0.45, cx + cw * 0.45, () => top + 0.008); }
+    x += w * (0.86 + R() * 0.2);
+  }
+  // a hall with a lantern, and a chapel end with pinnacles
+  put(0.30, 0.43, u => 0.088 + 0.03 * (1 - Math.abs(2 * u - 1)));
+  put(0.358, 0.372, u => 0.15 + 0.03 * (1 - Math.abs(2 * u - 1)));
+  put(0.70, 0.83, u => 0.105 + 0.012 * (1 - Math.abs(2 * u - 1)));
+  for (const c of [0.702, 0.734, 0.766, 0.798, 0.828]) put(c - 0.004, c + 0.004, u => 0.152 - 0.03 * Math.abs(2 * u - 1) * Math.abs(2 * u - 1));
+})();
+const roofAt = xn => { const f = clamp(xn) * ROOFN, i = Math.min(ROOFN - 1, Math.floor(f)); return mix(roof[i], roof[i + 1], f - i); };
+
+// ---------- layout and baked layers
+const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
+const HOR = 0.085;        // the horizon, as a fraction of the sheet from its top
+const KY = 2.42;          // sheet heights per unit of wall below the hole (stretched: see statement)
+const XSPAN = 2.62;       // wall units across the sheet
+let W = 0, H = 0, dpr = 1, P = { x: 0, y: 0, w: 0, h: 0 };
+let ground, tally, tallyBox, skyLayer, expo, ex, spBurn, spCore, spGlowLo, spGlowHi;
+let stepDone = 0, stamps = 0;
+
+function layer(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * dpr)); c.height = Math.max(1, Math.round(h * dpr)); const g = c.getContext('2d'); g.scale(dpr, dpr); return [c, g]; }
+function sprite(stops) {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [at, col] of stops) gr.addColorStop(at, col);
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
+}
+const bell = (lch, peak) => [0, 0.2, 0.4, 0.6, 0.8, 1].map(r => [r, `oklch(${lch} / ${(peak * Math.exp(-5.2 * r * r) * (1 - r * r)).toFixed(4)})`]);
+
+const wallX = xw => P.x + P.w / 2 + xw * P.w / XSPAN;
+const wallY = yw => P.y + P.h * (HOR + yw * KY);
+const roofY = px => P.y + P.h * (HOR + roofAt((px - P.x) / P.w));
+
+function build() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  const m = Math.min(W, H) * 0.055;
+  P = { x: m, y: m, w: W - 2 * m, h: H - 2 * m };
+  const R = mulberry32(SEED * 7 + 1);
+
+  // the wall and the sheet
+  let g; [ground, g] = layer(W, H);
+  g.fillStyle = 'oklch(0.34 0.012 70)'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 2600; i++) { const r = 2 + R() * 30; g.fillStyle = `oklch(${0.24 + R() * 0.2} 0.012 ${50 + R() * 50} / ${0.03 + R() * 0.035})`; g.beginPath(); g.ellipse(R() * W, R() * H, r, r * (0.4 + R() * 0.6), R() * 3, 0, 7); g.fill(); }
+  g.fillStyle = 'rgb(0 0 0 / 0.07)'; for (let k = 1; k <= 6; k++) g.fillRect(P.x + k * 1.2, P.y + k * 1.8, P.w, P.h);     // the sheet's shadow
+  g.save(); g.beginPath(); g.rect(P.x, P.y, P.w, P.h); g.clip();
+  g.fillStyle = 'oklch(0.935 0.02 88)'; g.fillRect(P.x, P.y, P.w, P.h);
+  for (let i = 0; i < 900; i++) { const r = 8 + R() * 70; g.fillStyle = `oklch(${0.86 + R() * 0.12} 0.03 ${60 + R() * 50} / ${0.02 + R() * 0.03})`; g.beginPath(); g.ellipse(P.x + R() * P.w, P.y + R() * P.h, r, r * (0.3 + R() * 0.7), R() * 3, 0, 7); g.fill(); }
+  g.lineWidth = 0.6;
+  for (let i = 0; i < 5200; i++) { const x = P.x + R() * P.w, y = P.y + R() * P.h, a = R() * 6.3, l = 3 + R() * 11; g.strokeStyle = R() < 0.5 ? `oklch(0.99 0.01 90 / ${0.05 + R() * 0.1})` : `oklch(0.6 0.03 70 / ${0.03 + R() * 0.07})`; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + (R() - 0.5) * 3, y + Math.sin(a) * l * 0.5 + (R() - 0.5) * 3, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  for (let i = 0; i < 2600; i++) { g.fillStyle = `oklch(0.45 0.04 60 / ${0.03 + R() * 0.09})`; g.fillRect(P.x + R() * P.w, P.y + R() * P.h, 0.6 + R() * 1.1, 0.6 + R() * 1.1); }
+  // yellowed edges and a handling crease
+  for (const [x0, y0, x1, y1] of [[P.x, 0, P.x + P.w * 0.07, 0], [P.x + P.w, 0, P.x + P.w * 0.93, 0], [0, P.y, 0, P.y + P.h * 0.1], [0, P.y + P.h, 0, P.y + P.h * 0.9]]) { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'oklch(0.8 0.07 80 / 0.34)'); gr.addColorStop(1, 'oklch(0.8 0.07 80 / 0)'); g.fillStyle = gr; g.fillRect(P.x, P.y, P.w, P.h); }
+  g.strokeStyle = 'oklch(0.55 0.03 70 / 0.16)'; g.lineWidth = 1; g.beginPath(); g.moveTo(P.x + P.w * 0.615, P.y); g.lineTo(P.x + P.w * 0.607, P.y + P.h); g.stroke();
+  g.strokeStyle = 'oklch(1 0 0 / 0.3)'; g.beginPath(); g.moveTo(P.x + P.w * 0.615 + 1.2, P.y); g.lineTo(P.x + P.w * 0.607 + 1.2, P.y + P.h); g.stroke();
+
+  // the keeper's pencil: a caption written when the sheet went up
+  const fs = Math.max(10, Math.min(P.h * 0.021, P.w * 0.0125));
+  g.fillStyle = 'oklch(0.38 0.01 280 / 0.62)'; g.strokeStyle = 'oklch(0.38 0.01 280 / 0.6)'; g.textBaseline = 'alphabetic';
+  g.font = `italic ${fs}px Georgia, 'Times New Roman', serif`;
+  const base = P.y + P.h - fs * 1.5;
+  g.fillText('south window, one hole. Cambridge, 1 to 22 Dec. 2026', P.x + fs * 1.6, base);
+  g.restore();
+  // and a tally of the days, written when the shutter is opened
+  [tally, g] = layer(W, H);
+  g.fillStyle = 'oklch(0.38 0.01 280 / 0.62)'; g.strokeStyle = 'oklch(0.38 0.01 280 / 0.6)'; g.textBaseline = 'alphabetic';
+  const tw = Math.min(P.w * 0.5, fs * 1.75 * DAYS), tx = P.x + P.w - fs * 1.6 - tw, cell = tw / DAYS;
+  tallyBox = [tx, tw];
+  g.font = `italic ${fs * 0.86}px Georgia, 'Times New Roman', serif`; g.textAlign = 'center'; g.lineCap = 'round';
+  for (let d = 0; d < DAYS; d++) {
+    const cx = tx + (d + 0.5) * cell, hrs = SUN[d].reduce((a, b) => a + b, 0) / 10;
+    g.save(); g.translate(cx, base); g.rotate((R() - 0.5) * 0.14); g.fillText(String(d + 1), 0, 0); g.restore();
+    if (hrs > 0) { const l = fs * (0.5 + hrs * 0.52); g.lineWidth = fs * 0.085; for (let k = 0; k < 2; k++) { g.beginPath(); g.moveTo(cx + (R() - 0.5) * 1.5, base - fs * 1.05); g.lineTo(cx + (R() - 0.5) * 2.5, base - fs * 1.05 - l); g.stroke(); } }
+  }
+  [g] = [ground.getContext('2d')];
+  // four pins
+  for (const [px, py] of [[P.x + 9, P.y + 9], [P.x + P.w - 9, P.y + 9], [P.x + 9, P.y + P.h - 9], [P.x + P.w - 9, P.y + P.h - 9]]) { g.fillStyle = 'rgb(0 0 0 / 0.3)'; g.beginPath(); g.arc(px + 1.5, py + 2, 3.4, 0, 7); g.fill(); g.fillStyle = 'oklch(0.5 0.03 80)'; g.beginPath(); g.arc(px, py, 3, 0, 7); g.fill(); g.fillStyle = 'oklch(0.85 0.03 90)'; g.beginPath(); g.arc(px - 0.9, py - 0.9, 1, 0, 7); g.fill(); }
+
+  // the sky as the hole throws it: everything below the hanging roofs
+  [skyLayer, g] = layer(W, H);
+  g.save(); g.beginPath(); g.rect(P.x, P.y, P.w, P.h); g.clip();
+  const sg = g.createLinearGradient(0, P.y, 0, P.y + P.h);
+  sg.addColorStop(0, 'oklch(0.69 0.05 335)'); sg.addColorStop(0.3, 'oklch(0.75 0.045 330)'); sg.addColorStop(1, 'oklch(0.86 0.03 340)');
+  for (const [ox, oy, a] of [[0, 0, 0.3], [1.6, 0, 0.14], [-1.6, 0, 0.14], [0, 1.6, 0.14], [0, -1.6, 0.14], [0, 3.4, 0.07], [0, -3.4, 0.07]]) {
+    g.globalAlpha = a; g.fillStyle = sg; g.beginPath(); g.moveTo(P.x - 4, P.y + P.h + 4);
+    for (let i = 0; i <= 700; i++) { const px = P.x + P.w * i / 700; g.lineTo(px + ox, roofY(px) + oy); }
+    g.lineTo(P.x + P.w + 4, P.y + P.h + 4); g.closePath(); g.fill();
+  }
+  // the sky is not even: slow blotches where cloud stood longest
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-atop';
+  for (let i = 0; i < 260; i++) { const r = P.h * (0.05 + R() * 0.16); g.fillStyle = R() < 0.5 ? `oklch(0.6 0.05 320 / ${0.02 + R() * 0.04})` : `oklch(0.95 0.02 60 / ${0.03 + R() * 0.05})`; g.beginPath(); g.ellipse(P.x + R() * P.w, P.y + R() * P.h, r * (1.5 + R() * 2), r * 0.45, (R() - 0.5) * 0.4, 0, 7); g.fill(); }
+  g.restore();
+
+  [expo, ex] = layer(W, H);
+  spBurn = sprite(bell('0.63 0.075 350', 1));
+  spCore = sprite(bell('0.33 0.06 300', 1));
+  spGlowLo = sprite(bell('0.80 0.15 55', 1));
+  spGlowHi = sprite(bell('0.98 0.05 95', 1));
+  stepDone = 0; stamps = 0;
+}
+
+// ---------- exposure: every step, each sun that is out burns where it stands
+const clockAt = sec => T0 + (T1 - T0) * clamp((sec - DAWN) / (DUSK - DAWN));
+const sunW = () => Math.max(7, P.w * 0.0078), sunH = () => Math.max(11, P.h * 0.019);
+function place(d, hr) {
+  const s = sunAt(d, hr), px = wallX(s.x), py = wallY(s.y);
+  if (px < P.x - 30 || px > P.x + P.w + 30) return null;
+  const clear = smooth(0, sunH() * 0.6, py - roofY(px));       // behind the roofs there is no sun
+  const air = 0.35 + 0.65 * smooth(1.5, 9, s.alt);            // low sun is weak
+  return { px, py, k: clear * air, alt: s.alt };
+}
+function expose(toStep) {
+  if (toStep < stepDone) { ex.clearRect(0, 0, W, H); stepDone = 0; stamps = 0; }
+  const a0 = Math.ceil(DAWN / STEP), a1 = Math.floor(DUSK / STEP), w = sunW(), h = sunH();
+  ex.save(); ex.beginPath(); ex.rect(P.x, P.y, P.w, P.h); ex.clip();
+  for (let n = Math.max(stepDone, a0); n < Math.min(toStep, a1); n++) {
+    const hr = clockAt(n * STEP);
+    for (let d = 0; d < DAYS; d++) {
+      const i = shine(d, hr); if (i < 0.01) continue;
+      const p = place(d, hr); if (!p || p.k < 0.01) continue;
+      const a = i * p.k; stamps++;
+      ex.globalAlpha = 0.08 * a; ex.drawImage(spBurn, p.px - w * 1.5, p.py - h * 0.9, w * 3, h * 1.8);
+      ex.globalAlpha = 0.11 * a; ex.drawImage(spCore, p.px - w, p.py - h * 0.5, w * 2, h);
+      if ((n + d * 3) % 9 === 0) { ex.globalAlpha = 0.016 * a; ex.drawImage(spBurn, p.px - w * 8, p.py - h * 3, w * 16, h * 6); }
+    }
+  }
+  ex.restore();
+  stepDone = Math.max(stepDone, toStep);
+}
+
+// ---------- a frame
+const piece = window.piece = { second: 0, loop: LOOP, clock: '', phase: '', sunsOut: 0, stamps: 0, days: DAYS, daysWithSun, sunHours };
+const q = new URLSearchParams(location.search);
+const hold = q.has('u') ? clamp(parseFloat(q.get('u'))) * LOOP : null;
+const enter = q.has('s') ? parseFloat(q.get('s')) || 0 : 0;
+let t00 = null;
+
+function frame(now) {
+  if (t00 === null) t00 = now;
+  const sec = hold !== null ? hold : (enter + (now - t00) / 1000) % LOOP;
+  if (canvas.width !== Math.round(window.innerWidth * Math.min(window.devicePixelRatio || 1, 2)) || W !== window.innerWidth || H !== window.innerHeight) build();
+  expose(Math.floor(sec / STEP));
+
+  const hr = clockAt(sec), day = sec >= DAWN && sec < DUSK;
+  const keep = 1 - smooth(AWAY, AWAY + 3.2, sec);                 // the sheet taken down, a fresh one pinned
+  const dark = 1 - smooth(OPEN, OPEN + 3, sec) * (1 - smooth(AWAY, AWAY + 3.2, sec));
+  const noon = sunAt(11, hr), daylight = smooth(-5, 4, noon.alt) * (sec < DUSK + 3 ? 1 : 0);
+  const soaked = clamp((sec - DAWN) / (DUSK - DAWN));
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(ground, 0, 0);
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.globalAlpha = keep * 0.92 * Math.pow(soaked, 0.8); ctx.drawImage(skyLayer, 0, 0);
+  ctx.globalAlpha = keep; ctx.drawImage(expo, 0, 0);
+  const wrote = clamp((sec - OPEN - 3.5) / 5);                    // the tally, pencilled left to right
+  if (wrote > 0) { const cw = Math.ceil((tallyBox[0] + tallyBox[1] * wrote + 4) * dpr); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(tally, 0, 0, cw, tally.height, 0, 0, cw, tally.height); ctx.globalCompositeOperation = 'multiply'; }
+  // the room: dark while the paper works, light when the shutter is opened
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.globalAlpha = 1;
+  const L = mix(1, 0.54, dark);
+  ctx.fillStyle = `oklch(${L} ${0.035 * dark} 320)`; ctx.fillRect(0, 0, W, H);
+  if (dark < 1) {                                               // daylight from the window behind us, falling across the wall
+    const gr = ctx.createLinearGradient(0, 0, W, H); gr.addColorStop(0, 'oklch(0.9 0.02 80)'); gr.addColorStop(0.55, 'oklch(1 0 0)'); gr.addColorStop(1, 'oklch(0.88 0.02 70)');
+    ctx.globalAlpha = 1 - dark; ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  }
+  // what the hole is throwing at this moment: a faint sky, and the suns
+  let out = 0;
+  if (dark > 0.02) {
+    ctx.globalCompositeOperation = 'screen';
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 0.2 * daylight * dark; ctx.drawImage(skyLayer, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (day) {
+      ctx.save(); ctx.beginPath(); ctx.rect(P.x, P.y, P.w, P.h); ctx.clip();
+      ctx.globalCompositeOperation = 'lighter';
+      const w = sunW(), h = sunH();
+      for (let d = 0; d < DAYS; d++) {
+        const i = shine(d, hr); if (i < 0.01) continue;
+        const p = place(d, hr); if (!p || p.k < 0.01) continue;
+        out++;
+        const a = i * (0.3 + 0.7 * p.k) * smooth(0, 4, p.py - roofY(p.px) + sunH() * 0.3) * dark, hi = smooth(3, 12, p.alt);
+        ctx.globalAlpha = 0.16 * a; ctx.drawImage(spGlowLo, p.px - w * 7, p.py - h * 3, w * 14, h * 6);
+        ctx.globalAlpha = 0.95 * a * (1 - hi * 0.6); ctx.drawImage(spGlowLo, p.px - w * 1.5, p.py - h * 0.85, w * 3, h * 1.7);
+        ctx.globalAlpha = 0.95 * a * hi; ctx.drawImage(spGlowHi, p.px - w * 1.3, p.py - h * 0.75, w * 2.6, h * 1.5);
+      }
+      ctx.restore();
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+
+  piece.second = +sec.toFixed(2);
+  piece.clock = day ? `${String(Math.floor(hr)).padStart(2, '0')}:${String(Math.floor(hr % 1 * 60)).padStart(2, '0')} UTC` : '';
+  piece.phase = sec < DAWN ? 'before light' : sec < DUSK ? 'exposing' : sec < OPEN ? 'dusk' : sec < AWAY ? (wrote < 1 ? 'shutter open' : 'tallied') : 'taken down';
+  piece.sunsOut = out; piece.stamps = stamps;
+  requestAnimationFrame(frame);
+}
+build();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
