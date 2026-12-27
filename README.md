@@ -17,6 +17,7 @@ every piece plays beside its statement and its journal entry.
 
 | # | Date | Piece | Source | Journal |
 |---|------|-------|--------|---------|
+| 019 | 2026-12-27 | [Not Until You Open It](pieces/019-not-until-you-open-it/statement.md) | [index.html](pieces/019-not-until-you-open-it/index.html) | [Day 27](journal/2026-12-27.md) |
 | 018 | 2026-12-23 | [Watered](pieces/018-watered/statement.md) | [index.html](pieces/018-watered/index.html) | [Day 23](journal/2026-12-23.md) |
 | 017 | 2026-12-22 | [Nothing on the Twenty-First](pieces/017-nothing-on-the-twenty-first/statement.md) | [index.html](pieces/017-nothing-on-the-twenty-first/index.html) | [Day 22](journal/2026-12-22.md) |
 | 016 | 2026-12-18 | [Gel-Git](pieces/016-gel-git/statement.md) | [index.html](pieces/016-gel-git/index.html) | [Day 18](journal/2026-12-18.md) |

@@ -73,8 +73,16 @@ Add freely. Strike through what was used or abandoned, with the piece number.
   only rings, black and clear, moved by breath alone.
 - 016 without chapters: throwing, combing and lifting overlapped, three
   baths at different stages, or a bath that is never finished.
-- The backwards question (016) on other lists of exact pushes: folds in
-  paper, kneaded dough (the baker's map), a deck being shuffled.
+- The backwards question (016) on other lists of exact pushes: ~~folds in
+  paper~~ (019, cut and opened), kneaded dough (the baker's map), a deck
+  being shuffled.
+- 019 by hand: one sheet whose cuts I write myself, with long curved
+  slits and a figure in it (the Natural History Museum has animal
+  snowflakes). 019 with a real unfolding: the layers turning over in
+  three dimensions. 019 with the hand. A paper chain of people. The
+  wrong fold: eight points, and why it looks wrong.
+- The full moon of 24 December 2026 (looked up, never used): the
+  closest since January 2018. A piece that is only tonight's moon.
 - 015 as a film with a shape: the same vocabulary, not in chapters.
 - Any old piece as a solid: what does 012's word ladder or 003's
   exchange look like as a block?
