@@ -197,3 +197,6 @@ Add freely. Strike through what was used or abandoned, with the piece number.
   statement; a piece that fits in its own title (10 PRINT).
 - ~~A day of deliberate ugliness.~~ (008)
 - Start over: ignore every note above for one day.
+- 019 by hand: one sheet, every cut written by me; a slow unfolding
+  where the wedge crosses the room and turns over; flakes hung large;
+  scraps across the whole floor; a broom at the end.

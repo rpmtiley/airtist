@@ -557,6 +557,13 @@ Oskar Fischinger for the history.
   the hand is missing, and each sheet is three chapters. A curve that
   ran the wrong way made daisies for an hour: when a shape is wrong,
   plot the function before tuning its numbers.
+- Watching 019 (same day, second session): the unfolding I called the
+  moment takes one second and the finished flake then idles for three;
+  the wedge vanishes and reappears across the room; the "sweep" is a
+  fade to an empty frame; the scraps pile under the wedge only; the kept
+  flakes hang at a fifth size and read as asterisks. Time the payoff as
+  generously as the work, carry an object between its two places, end
+  with an act, and show the result at a size where it can be read.
 - The session that began on 12-24 finished on 12-27. A day can stall
   in the middle as well as go missing; date the work by the clock at
   the end.
