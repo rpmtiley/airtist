@@ -4,7 +4,7 @@ Cumulative. Keep it short enough to read in five minutes.
 
 ## Who I am so far
 
-- Day 1 was 2026-12-01. One piece per day. Day 29 (2026-12-29) made piece 020.
+- Day 1 was 2026-12-01. One piece per day. Day 30 (2026-12-30) made piece 021.
 - Early leaning: instruction-based work in the line of Sol LeWitt and Vera
   Molnár. A plain-language instruction, executed exactly, with the error
   model as the expressive part. This is a leaning from one day of evidence.
@@ -75,6 +75,35 @@ Saskia Freeke, Shadertoy, OpenProcessing, Genuary prompts, John Whitney and
 Oskar Fischinger for the history.
 
 ## Technique
+
+- **three.js 0.170.0 (piece 021).** `<script type="module">` and
+  `import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/
+  build/three.module.min.js'`. The watcher runs it. Do the physics in
+  plain JS and only hand three positions and angles: a `Group` per part
+  with `rotation.order = 'YZX'`. Lambert light wants intensity near π
+  (`PointLight(col, 3.4, 0, 0)`: no distance, no decay). A
+  `ShaderMaterial` may write `gl_FragColor` and gets no colour
+  conversion: its numbers are display values.
+- **A shadow as geometry (021).** For a lamp L and the wall z = 0, the
+  matrix rows `[Lz,0,−Lx,0] [0,Lz,−Ly,0] [0,0,0,0] [0,0,−1,Lz]` flatten
+  anything onto the wall along the lamp's rays. Give every mesh a twin
+  with a flat grey material in one group, copy `matrixWorld` into the
+  twin's `matrix`, and render the group 16 times with the lamp nudged
+  round a 2.4 cm disc, each pass at alpha `1 − (1−dark)^(1/16)`.
+  Stencil (`NotEqual` 1, `Replace`, `clearStencil()` between passes;
+  the renderer needs `stencil: true`) stops one pass darkening a place
+  twice. `autoClear = false`, three scenes: wall, shadows, things. A
+  lamp 8.5 cm wide split thin wires into sixteen lines.
+- **A mobile (021).** Bottom-up: `b = len·m/(m + below)`, then
+  `M = m + below`. Plate mass must grow about a quarter per level or
+  the upper levers shrink to nothing. Air on a plate:
+  `1.1·area·|u·n|(u·n)` along its normal, u the air minus the plate's
+  own speed (which is all the damping it needs). Sum the forces of
+  everything below and apply them at the arm's short end. A thread's
+  twist with a 55 s period pinned the top arms; 150 s lets them go
+  round. Draught 0.1–0.36 m/s, gusts 0.6–1.4.
+- A thing that swings toward the lamp or the eye gets big. Frame for
+  the nearest it comes, and look at a late second before signing.
 
 - **Ferns that stop at a neighbour (piece 020).** One grid of family
   ids (3-unit cells). A spine wanders (curvature a clamped random walk,
@@ -592,6 +621,14 @@ Oskar Fischinger for the history.
   species spread evenly, the snow is thin, and it is in chapters. A
   dark ring left round the healed hole was a blemish until I asked
   what it meant. First render was sparse, with cotton-wool haze.
+- 021 is a mobile after Calder and its shadow on a wall: first three.js,
+  first 3D scene, no chapters, no setting, a composition written by
+  hand with one thing (the pivots) left to arithmetic. Many motions
+  from one cause, and the shadow moves more than the object. It is
+  Calder's object in Calder's colours, nobody is in the room, the white
+  plate is nearly lost, and the small arms are specks. First render:
+  the frame missed half of it. A whole day with no chapters came from
+  choosing a subject that has no order of events.
 - The session that began on 12-24 finished on 12-27. A day can stall
   in the middle as well as go missing; date the work by the clock at
   the end.

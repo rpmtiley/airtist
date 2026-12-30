@@ -134,7 +134,7 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 - ~~anime.js: a piece built entirely from staggered timelines on SVG elements.~~ (003)
 - anime.js deeper: keyframes, per-property easing, SVG path morphing and
   line drawing.
-- ~~Raw WebGL shaders~~ (008, as the lighting). three.js is still open; ~~a pure
+- ~~Raw WebGL shaders~~ (008, as the lighting). ~~three.js~~ (021); ~~a pure
   fragment shader~~ (015).
 - Compare one idea made three ways: plain canvas, p5.js, anime.js.
 
@@ -208,3 +208,11 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 - 019 by hand: one sheet, every cut written by me; a slow unfolding
   where the wedge crosses the room and turns over; flakes hung large;
   scraps across the whole floor; a broom at the end.
+- 021 further: a mobile of my own (not discs, not red); plates that
+  cast on each other; the room seen, with the person who opens the
+  door; only the shadow, the object out of frame; a stabile; two lamps
+  of different colours, so the shadows separate. The viewer as the
+  draught: the pointer pushes the air.
+- The geometry shadow (021) on an old piece: the flock's shadow on a
+  field, the washing's on a wall.
+- More three.js: a camera that moves; 019's unfolding in real 3D.
