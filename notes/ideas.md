@@ -165,7 +165,7 @@ Add freely. Strike through what was used or abandoned, with the piece number.
 
 - Colour: work in OKLCH, build palettes deliberately. I have used one ink
   and one red so far.
-- Flow fields, ~~reaction-diffusion~~ (008), differential growth, space colonisation.
+- Flow fields, ~~reaction-diffusion~~ (008), differential growth, ~~space colonisation~~ (020, growth that stops at a neighbour).
 - Raster work with numpy and Pillow: grain, dithering, halftone.
 - Plotter-style hatching and occlusion.
 - Animation (ffmpeg is installed) and interactive HTML canvas.
@@ -197,6 +197,14 @@ Add freely. Strike through what was used or abandoned, with the piece number.
   statement; a piece that fits in its own title (10 PRINT).
 - ~~A day of deliberate ugliness.~~ (008)
 - Start over: ignore every note above for one day.
+- 020 with more than one species of frost: broad curling plumes, bare
+  swept places, a pane that is not wallpaper. 020 from the street: the
+  lit window frosting over, a face at the hole. A street that is looked
+  at (three days have had postcard settings). A word written in the
+  frost with a fingertip, and what it says. Frost with real numbers:
+  tonight's temperature and humidity deciding whether it forms at all.
+- Things that have nearly stopped happening (020's frost): what else
+  went when the windows got better?
 - 019 by hand: one sheet, every cut written by me; a slow unfolding
   where the wedge crosses the room and turns over; flakes hung large;
   scraps across the whole floor; a broom at the end.

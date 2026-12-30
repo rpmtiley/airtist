@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>At First Light or Breath</title>
+<!-- Piece 020, 2026-12-29. Plain canvas, no library. Seed 1229.
+     One night at a single-glazed window. It is snowing outside. Frost
+     grows over the glass from the edges, from two scratches and from
+     specks of dust, and takes the view away. Someone breathes on the
+     pane to look out; later they press a warmed coin to it. Both holes
+     close. In the morning the frost goes.
+     ?s=N enters the night at second N; ?u=0..1 holds one moment. -->
+<style>html,body{margin:0;height:100%;background:#17130f;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas></canvas>
+<script>
+const SEED = 1229, LOOP = 124, DT = 1 / 30
+const BREATH = { t: 50, dur: 1.6, fx: 0.615, fy: 0.43, r: 0.2 }      // place as fractions of the glass, radius as a fraction of its height
+const COIN = { t: 83, dur: 2.8, fx: 0.285, fy: 0.615, r: 0.036 }
+const DAWN = 104, MELT = [108, 119.5]
+const CELL = 3, H60 = Math.PI / 3
+const BLOBS = [[0, 0, 1], [-0.42, 0.2, 0.72], [0.4, 0.26, 0.66], [0.08, -0.4, 0.6]]   // a breath is not a circle
+const inHole = (h, px, py, k) => h === COIN ? (px - h.x) ** 2 + (py - h.y) ** 2 < (h.R * k) ** 2 : BLOBS.some(([ox, oy, b]) => (px - h.x - ox * h.R) ** 2 + (py - h.y - oy * h.R) ** 2 < (h.R * b * k) ** 2)
+
+const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u)
+const lerp = (a, b, u) => a + (b - a) * u
+const ok = (L, C, h, a = 1) => `oklch(${L.toFixed(3)} ${C.toFixed(3)} ${h.toFixed(1)} / ${a.toFixed(3)})`
+
+const cv = document.querySelector('canvas'), x = cv.getContext('2d'), q = new URLSearchParams(location.search)
+const F = document.createElement('canvas'), fx = F.getContext('2d')       // the frost: white, alpha = how much ice
+const M = document.createElement('canvas'), mx = M.getContext('2d')       // the frost lit from behind
+let W, H, dpr, u, gx, gy, GW, GH                                          // u: one unit in css px; GW, GH: the glass in units
+let grid, gcols, grows, tips, events, ei, step, fam, rnd, strokes
+let scene, soft, hard
+
+function sprite(stops) {
+  const c = document.createElement('canvas'); c.width = c.height = 64
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+  for (const [o, a] of stops) gr.addColorStop(o, `rgba(255,255,255,${a})`)
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c
+}
+
+// ---- the score: where and when ice starts, decided before anything grows
+function buildScore() {
+  const r = mulberry(SEED), ev = []
+  const spine = (t, px, py, a, o = {}) => ev.push({ t, x: px, y: py, a, sp: 15, reach: 55 + 75 * r(), life: 260 + 420 * r(), gap: 5, ...o })
+  for (let i = 0; i < 10; i++) spine(6 + 15 * r(), GW * (i + 0.2 + 0.6 * r()) / 10, GH - 1, -Math.PI / 2 + (r() - 0.5) * 1.3, { edge: 1 })   // the bottom rail, coldest
+  for (let i = 0; i < 4; i++) {
+    spine(9 + 16 * r(), 1, GH * (i + 0.2 + 0.6 * r()) / 4, (r() - 0.5) * 1.2, { edge: 1 })
+    spine(9 + 16 * r(), GW - 1, GH * (i + 0.2 + 0.6 * r()) / 4, Math.PI + (r() - 0.5) * 1.2, { edge: 1 })
+  }
+  for (let i = 0; i < 6; i++) spine(13 + 16 * r(), GW * (i + 0.2 + 0.6 * r()) / 6, 1, Math.PI / 2 + (r() - 0.5) * 1.2, { edge: 1 })
+  const scratch = [[0.08, 0.3, 0.52, 0.12], [0.5, 0.86, 0.95, 0.55]]         // two scratches in the glass: ice starts along them in a row
+  for (const [ax, ay, bx, by] of scratch) {
+    const len = Math.hypot((bx - ax) * GW, (by - ay) * GH), n = Math.floor(len / 34), dir = Math.atan2((by - ay) * GH, (bx - ax) * GW)
+    for (let i = 0; i <= n; i++) {
+      const f = i / n
+      spine(15 + 9 * f + r(), lerp(ax, bx, f) * GW, lerp(ay, by, f) * GH, dir + (i & 1 ? 1 : -1) * (Math.PI / 2 + (r() - 0.5) * 0.5), { reach: 30 + 30 * r(), life: 90 + 160 * r() })
+    }
+  }
+  for (let i = 0; i < 84; i++) {                                             // dust: six arms each
+    const t = i < 20 ? 18 + 18 * r() : 30 + 15 * r(), px = GW * (0.05 + 0.9 * r()), py = GH * (0.05 + 0.9 * r()), a0 = r() * H60
+    const o = { reach: 22 + 30 * r(), life: 70 + 150 * r(), sp: 11 }
+    for (let k = 0; k < 6; k++) spine(t, px, py, a0 + k * H60, { ...o, life: o.life * (0.6 + 0.6 * r()) })
+  }
+  for (const h of [BREATH, COIN]) {                                          // ice comes back into each hole from its rim, finer
+    h.x = h.fx * GW; h.y = h.fy * GH; h.R = h.r * GH
+    const n = Math.round(2 * Math.PI * h.R / 13), slow = h === BREATH ? 9 : 4
+    for (let k = 0; k < n; k++) {
+      const th = (k + r()) / n * 2 * Math.PI
+      let d = 0; while (inHole(h, h.x + Math.cos(th) * (d + 2), h.y + Math.sin(th) * (d + 2), 0.84)) d += 2
+      spine(h.t + h.dur + (h === BREATH ? 3.5 : 3) + slow * r(), h.x + Math.cos(th) * d, h.y + Math.sin(th) * d, th + Math.PI + (r() - 0.5) * 1.5,
+        { sp: 7, reach: 8 + 22 * r(), life: d * (0.45 + 1.0 * r()), gap: 3.4, fine: 1 })
+    }
+  }
+  return ev.sort((a, b) => a.t - b.t)
+}
+
+// ---- outside: drawn sharp, then lost behind the ice
+function buildScene() {
+  const r = mulberry(SEED + 7), hz = GH * 0.7, s = { hz, houses: [], wins: [], tree: [], flakes: [] }
+  let px = GW * 0.2
+  while (px < GW * 1.02) {
+    const w = 90 + 80 * r(), h = 70 + 60 * r()
+    if (px < COIN.fx * GW && px + w > COIN.fx * GW) px = COIN.fx * GW - w * 0.5                // one house stands behind the coin
+    const hs = { x: px, w, h, roof: 26 + 26 * r() }; s.houses.push(hs)
+    const n = 1 + Math.floor(r() * 3)
+    for (let i = 0; i < n; i++) s.wins.push({ x: px + w * (0.18 + 0.64 * (i + 0.5 * r()) / n), y: hz - h * (0.35 + 0.35 * r()), w: 11, h: 15, on: 1 + 8 * r(), off: 16 + 60 * r() })
+    px += w + 14 + 60 * r()
+  }
+  s.wins.push({ x: COIN.fx * GW - 6, y: COIN.fy * GH - 9, w: 12, h: 17, on: 2.5, off: 999 })   // and its window is the one left on all night
+  const branch = (bx, by, a, len, w) => {
+    const ex = bx + Math.cos(a) * len, ey = by + Math.sin(a) * len
+    s.tree.push([bx, by, ex, ey, w])
+    if (len < 13) return
+    const n = len > 60 ? 3 : 2
+    for (let i = 0; i < n; i++) branch(lerp(bx, ex, 0.55 + 0.45 * (i + 1) / n), lerp(by, ey, 0.55 + 0.45 * (i + 1) / n), a + (r() - 0.5) * 1.5 + (i - (n - 1) / 2) * 0.5, len * (0.56 + 0.2 * r()), w * 0.62)
+  }
+  branch(GW * 0.115, hz + 30, -Math.PI / 2 + 0.06, GH * 0.27, 9)
+  s.lamp = { x: GW * 0.665, y: GH * 0.335 }
+  for (let i = 0; i < 190; i++) { const z = r(); s.flakes.push({ x: r() * 1.2, y: r(), z, v: 26 + 50 * z, ph: r() * 6.28, sw: 6 + 14 * r(), k: r() }) }
+  return s
+}
+
+function drawOutside(T, tw, lampOn) {
+  const s = scene, hz = s.hz
+  let g = x.createLinearGradient(0, 0, 0, hz)
+  g.addColorStop(0, ok(lerp(0.17, 0.5, tw), lerp(0.045, 0.07, tw), 264)); g.addColorStop(1, ok(lerp(0.25, 0.72, tw), 0.05, lerp(272, 310, tw)))
+  x.fillStyle = g; x.fillRect(0, 0, GW, hz)
+  x.fillStyle = ok(lerp(0.3, 0.66, tw), 0.03, 262); x.fillRect(0, hz, GW, GH - hz)                // snow on the ground
+  const dark = ok(lerp(0.115, 0.27, tw), 0.025, 268), cap = ok(lerp(0.36, 0.74, tw), 0.03, 262)
+  for (const h of s.houses) {
+    x.fillStyle = dark; x.beginPath(); x.moveTo(h.x, hz + 2); x.lineTo(h.x, hz - h.h); x.lineTo(h.x + h.w / 2, hz - h.h - h.roof); x.lineTo(h.x + h.w, hz - h.h); x.lineTo(h.x + h.w, hz + 2); x.fill()
+    x.strokeStyle = cap; x.lineWidth = 3.4; x.lineJoin = 'round'; x.beginPath(); x.moveTo(h.x - 4, hz - h.h + 2); x.lineTo(h.x + h.w / 2, hz - h.h - h.roof); x.lineTo(h.x + h.w + 4, hz - h.h + 2); x.stroke()
+  }
+  for (const w of s.wins) {
+    const a = ease((T - w.on) / 0.5) * (1 - ease((T - w.off) / 0.4)) * (1 - 0.9 * ease((T - 112) / 5))
+    if (a > 0) { x.fillStyle = ok(0.84, 0.12, 78, a); x.fillRect(w.x, w.y, w.w, w.h); x.fillStyle = dark; x.fillRect(w.x + w.w / 2 - 0.6, w.y, 1.2, w.h) }
+  }
+  x.strokeStyle = ok(lerp(0.1, 0.22, tw), 0.02, 268); x.lineCap = 'round'
+  for (const [ax, ay, bx, by, w] of s.tree) { x.lineWidth = w; x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.stroke() }
+  const L = s.lamp
+  x.lineWidth = 4; x.beginPath(); x.moveTo(L.x + 16, hz + 26); x.lineTo(L.x + 16, L.y - 8); x.quadraticCurveTo(L.x + 16, L.y - 20, L.x, L.y - 18); x.stroke()
+  x.fillStyle = x.strokeStyle; x.fillRect(L.x - 7, L.y - 20, 14, 8)
+  if (lampOn > 0) {
+    g = x.createRadialGradient(L.x, L.y, 0, L.x, L.y, GH * 0.5)
+    g.addColorStop(0, ok(0.9, 0.11, 78, 0.6 * lampOn)); g.addColorStop(0.25, ok(0.8, 0.12, 70, 0.2 * lampOn)); g.addColorStop(1, ok(0.7, 0.1, 60, 0))
+    x.fillStyle = g; x.fillRect(0, 0, GW, GH)
+    g = x.createRadialGradient(L.x, hz + 34, 0, L.x, hz + 34, GH * 0.42)                          // its pool on the snow
+    g.addColorStop(0, ok(0.86, 0.1, 78, 0.5 * lampOn)); g.addColorStop(1, ok(0.8, 0.1, 70, 0))
+    x.save(); x.beginPath(); x.rect(0, hz, GW, GH - hz); x.clip(); x.translate(0, hz + 34); x.scale(1, 0.3); x.translate(0, -(hz + 34)); x.fillStyle = g; x.fillRect(0, hz - GH, GW, GH * 3); x.restore()
+    x.fillStyle = ok(0.97, 0.07, 85, lampOn); x.beginPath(); x.ellipse(L.x, L.y - 9, 6, 4, 0, 0, 6.3); x.fill()
+  }
+  for (const f of s.flakes) {                                                                     // snow: each flake a closed form of the second
+    const fall = f.y * (GH + 20) + f.v * (T + 200), yy = fall % (GH + 20) - 10, born = T - (fall % (GH + 20)) / f.v
+    if (ease((born - 4) / 12) * (1 - ease((born - 96) / 10)) < f.k) continue
+    const xx = ((f.x * GW - 0.22 * fall + f.sw * Math.sin(f.ph + T * 0.9)) % (GW * 1.2) + GW * 1.2) % (GW * 1.2) - GW * 0.1
+    const d2 = ((xx - L.x) ** 2 + (yy - L.y - 40) ** 2) / (GH * 0.2) ** 2, lit = lampOn * Math.exp(-d2 / 2) * (yy > L.y - 12 ? 1 : 0.2)
+    x.fillStyle = ok(Math.min(0.99, lerp(0.5, 0.86, tw) + 0.5 * lit), 0.02 + 0.07 * lit, lit > 0.2 ? 82 : 255, 0.55 + 0.4 * f.z)
+    x.beginPath(); x.arc(xx, yy, 0.9 + 1.7 * f.z, 0, 6.3); x.fill()
+  }
+}
+
+// ---- the ice
+function reset() {
+  rnd = mulberry(SEED + 1); tips = []; ei = 0; step = 0; fam = 0; strokes = 0; grid.fill(0)
+  fx.setTransform(1, 0, 0, 1, 0, 0); fx.clearRect(0, 0, F.width, F.height); fx.setTransform(dpr * u, 0, 0, dpr * u, 0, 0)
+}
+const cell = (px, py) => px < 0 || py < 0 || px >= GW || py >= GH ? -1 : (py / CELL | 0) * gcols + (px / CELL | 0)
+function start(e) {
+  const c = cell(e.x, e.y)
+  if (c < 0 || (grid[c] && !e.edge)) return
+  tips.push({ l: 0, x: e.x, y: e.y, a: e.a, c: 0, sp: e.sp, reach: e.reach, life: e.life, gap: e.gap, fine: e.fine | 0, fam: ++fam, d: 0, nb: e.gap * rnd(), hz: 0 })
+}
+function stepSim() {
+  const t = step * DT
+  while (ei < events.length && events[ei].t <= t) start(events[ei++])
+  const p0 = new Path2D(), p1 = new Path2D(), p2 = new Path2D(), n = tips.length
+  fx.globalCompositeOperation = 'source-over'
+  let keep = 0
+  for (let i = 0; i < n; i++) {
+    const tp = tips[i]
+    if (tp.l === 0) {                                                       // a spine: wanders, throws barbs to both sides at sixty degrees
+      const ds = tp.sp * DT
+      tp.c = Math.max(-0.007, Math.min(0.007, tp.c + (rnd() - 0.5) * 0.0022)); tp.a += tp.c * ds
+      const ca = Math.cos(tp.a), sa = Math.sin(tp.a), g = cell(tp.x + ca * 6, tp.y + sa * 6)
+      if (g < 0 || (tp.d > 9 && grid[g] && grid[g] !== tp.fam) || tp.d > tp.life) continue
+      const nx = tp.x + ca * ds, ny = tp.y + sa * ds
+      p0.moveTo(tp.x, tp.y); p0.lineTo(nx, ny); tp.x = nx; tp.y = ny; tp.d += ds; strokes++
+      const c = cell(nx, ny); if (c >= 0 && !(grid[c] && tp.d <= 9)) grid[c] = tp.fam
+      if (++tp.hz % 5 === 0) { const R = tp.fine ? 11 : 26; fx.globalAlpha = 0.04; fx.drawImage(soft, nx - R, ny - R, 2 * R, 2 * R) }
+      while (tp.d >= tp.nb) {
+        tp.nb += tp.gap
+        const taper = Math.min(1, (tp.life - tp.d) / tp.reach + 0.25)
+        for (let s = -1; s <= 1; s += 2) {
+          if (!tp.fine && tp.d > 30 && rnd() < 0.03) tips.push({ l: 0, x: nx, y: ny, a: tp.a + s * H60, c: 0, sp: tp.sp * 0.9, reach: tp.reach * 0.85, life: tp.life * (0.35 + 0.4 * rnd()), gap: tp.gap, fine: 0, fam: ++fam, d: 0, nb: tp.gap, hz: 0 })
+          else tips.push({ l: 1, x: nx, y: ny, a: tp.a + s * (H60 + (rnd() - 0.5) * 0.14), fam: tp.fam, len: 0, max: tp.reach * taper * (0.7 + 0.5 * rnd()), sp: tp.sp * 0.55, nl: 2 + 3 * rnd(), fine: tp.fine })
+        }
+      }
+    } else {                                                                // a barb: straight, until it meets someone else's ice
+      const ds = tp.sp * DT, ca = Math.cos(tp.a), sa = Math.sin(tp.a), g = cell(tp.x + ca * 4, tp.y + sa * 4)
+      if (g < 0 || (grid[g] && grid[g] !== tp.fam) || tp.len > tp.max) continue
+      const nx = tp.x + ca * ds, ny = tp.y + sa * ds
+      p1.moveTo(tp.x, tp.y); p1.lineTo(nx, ny); tp.x = nx; tp.y = ny; tp.len += ds; strokes++
+      const c = cell(nx, ny); if (c >= 0) grid[c] = tp.fam
+      if (tp.len >= tp.nl) {
+        tp.nl += tp.fine ? 2.6 : 3.4
+        const L = (tp.fine ? 2.8 : 5.6) * (0.4 + 0.6 * rnd()) * Math.min(1, 1.3 - tp.len / tp.max)
+        for (let s = -1; s <= 1; s += 2) { const b = tp.a + s * H60; p2.moveTo(nx, ny); p2.lineTo(nx + Math.cos(b) * L, ny + Math.sin(b) * L) }
+      }
+    }
+    tips[keep++] = tp
+  }
+  for (let i = n; i < tips.length; i++) tips[keep++] = tips[i]
+  tips.length = keep
+  fx.lineCap = 'round'; fx.strokeStyle = '#fff'
+  fx.globalAlpha = 0.62; fx.lineWidth = 1.35; fx.stroke(p0)
+  fx.globalAlpha = 0.5; fx.lineWidth = 0.85; fx.stroke(p1)
+  fx.globalAlpha = 0.42; fx.lineWidth = 0.6; fx.stroke(p2)
+
+  fx.globalCompositeOperation = 'destination-out'
+  for (const h of [BREATH, COIN]) {                                         // warmth: the ice goes
+    if (t >= h.t && t < h.t + h.dur) {
+      fx.globalAlpha = 0.16
+      if (h === BREATH) for (const [ox, oy, k] of BLOBS) { const R = h.R * k * 1.12; fx.drawImage(soft, h.x + ox * h.R - R, h.y + oy * h.R - R, 2 * R, 2 * R) }
+      else fx.drawImage(hard, h.x - h.R, h.y - h.R, 2 * h.R, 2 * h.R)
+    }
+    if (t >= h.t + h.dur * 0.5 && t - DT < h.t + h.dur * 0.5) {
+      const R = h.R * 1.1
+      for (let cy = Math.max(0, (h.y - R) / CELL | 0); cy <= Math.min(grows - 1, (h.y + R) / CELL | 0); cy++)
+        for (let cx = Math.max(0, (h.x - R) / CELL | 0); cx <= Math.min(gcols - 1, (h.x + R) / CELL | 0); cx++)
+          if (inHole(h, (cx + 0.5) * CELL, (cy + 0.5) * CELL, 0.86)) grid[cy * gcols + cx] = 0
+      tips = tips.filter(tp => !inHole(h, tp.x, tp.y, 1))
+    }
+  }
+  for (const h of [BREATH, COIN]) if (t >= h.t + h.dur + 3 && t < h.t + h.dur + 21) {   // a hole mists over as well as ferning over; a ring stays where its edge was
+    fx.globalCompositeOperation = 'source-over'; fx.globalAlpha = 0.022
+    const a = rnd() * 6.283, d = Math.sqrt(rnd()) * h.R * 1.3, R = h.R * 0.55
+    fx.drawImage(soft, h.x + Math.cos(a) * d - R, h.y + Math.sin(a) * d - R, 2 * R, 2 * R)
+    fx.globalCompositeOperation = 'destination-out'
+  }
+  if (t >= 12 && t < 47) {                                                  // and all night a thin film thickens between the ferns
+    fx.globalCompositeOperation = 'source-over'; fx.globalAlpha = 0.014
+    for (let i = 0; i < 2; i++) { const R = 70 + 100 * rnd(), ax = rnd() * GW, ay = rnd() * GH; fx.drawImage(soft, ax - R, ay - R, 2 * R, 2 * R) }
+    fx.globalCompositeOperation = 'destination-out'
+  }
+  if (t >= MELT[0] && t < MELT[1]) {                                        // first light: from the top, in patches
+    const p = (t - MELT[0]) / (MELT[1] - MELT[0])
+    fx.globalAlpha = 0.07 + 0.2 * p
+    for (let i = 0; i < 8; i++) { const R = 60 + 80 * rnd(), mx_ = rnd() * GW, my = GH * Math.pow(rnd(), 2.4 - 1.9 * p); fx.drawImage(soft, mx_ - R, my - R, 2 * R, 2 * R) }
+  }
+  step++
+}
+
+// ---- the frame
+function resize() {
+  dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight
+  cv.width = W * dpr; cv.height = H * dpr
+  u = Math.min(W, H) / 800
+  const m = 46 * u; gx = m; gy = m; const gw = W - 2 * m, gh = H - m - 84 * u
+  GW = gw / u; GH = gh / u
+  F.width = M.width = Math.ceil(gw * dpr); F.height = M.height = Math.ceil(gh * dpr)
+  gcols = Math.ceil(GW / CELL) + 1; grows = Math.ceil(GH / CELL) + 1; grid = new Int32Array(gcols * grows)
+  events = buildScore(); scene = buildScene(); reset()
+}
+const t0 = performance.now(), S0 = q.has('u') ? parseFloat(q.get('u')) * LOOP : parseFloat(q.get('s') || '0')
+function draw() {
+  const T = (q.has('u') ? S0 : S0 + (performance.now() - t0) / 1000) % LOOP
+  const want = Math.floor(T / DT)
+  if (want < step) reset()
+  while (step < want) stepSim()
+
+  const tw = 1 - ease(T / 16) + ease((T - DAWN) / 15), lampOn = ease((T - 4) / 1.2) * (1 - ease((T - 115) / 1.2))
+  x.setTransform(dpr, 0, 0, dpr, 0, 0)
+  x.fillStyle = ok(0.15, 0.015, 60); x.fillRect(0, 0, W, H)
+  x.save(); x.translate(gx, gy); x.scale(u, u); x.beginPath(); x.rect(0, 0, GW, GH); x.clip()
+  drawOutside(T, tw, lampOn)
+
+  mx.setTransform(1, 0, 0, 1, 0, 0); mx.globalCompositeOperation = 'source-over'; mx.clearRect(0, 0, M.width, M.height); mx.drawImage(F, 0, 0)
+  mx.globalCompositeOperation = 'source-atop'; mx.setTransform(dpr * u, 0, 0, dpr * u, 0, 0)
+  mx.fillStyle = ok(lerp(0.66, 0.93, tw), lerp(0.035, 0.018, tw), lerp(255, 285, tw)); mx.fillRect(0, 0, GW, GH)
+  const L = scene.lamp
+  if (lampOn > 0) {
+    const g = mx.createRadialGradient(L.x, L.y, 0, L.x, L.y, GH * 0.62)
+    g.addColorStop(0, ok(0.97, 0.09, 80, 0.95 * lampOn)); g.addColorStop(0.3, ok(0.9, 0.09, 75, 0.55 * lampOn)); g.addColorStop(1, ok(0.8, 0.07, 70, 0))
+    mx.fillStyle = g; mx.fillRect(0, 0, GW, GH)
+  }
+  for (const w of scene.wins) if (w.off > 900) {                           // the one lit window warms the ice in front of it a little
+    const g = mx.createRadialGradient(w.x + 6, w.y + 8, 0, w.x + 6, w.y + 8, 60), a = ease((T - w.on) / 0.5) * (1 - ease((T - 112) / 5))
+    g.addColorStop(0, ok(0.9, 0.1, 78, 0.5 * a)); g.addColorStop(1, ok(0.9, 0.1, 78, 0)); mx.fillStyle = g; mx.fillRect(w.x - 60, w.y - 60, 132, 136)
+  }
+  x.globalAlpha = 0.95; x.drawImage(M, 0, 0, GW, GH); x.globalAlpha = 1
+
+  const b = T - BREATH.t                                                    // the breath itself: a bloom of fog that dries from its edge
+  if (b > 0 && b < 10) {
+    const a = 0.62 * ease(b / 0.45) * (1 - ease((b - 1.4) / 7)), R = BREATH.R * 1.5 * (0.35 + 0.65 * ease(b / 0.7)) * (1 - 0.7 * ease((b - 1.6) / 8))
+    for (const [ox, oy, k] of [[0, 0, 1], [-0.42, 0.2, 0.75], [0.4, 0.26, 0.7], [0.08, -0.4, 0.62]]) {
+      const cx = BREATH.x + ox * BREATH.R, cy = BREATH.y + oy * BREATH.R, g = x.createRadialGradient(cx, cy, 0, cx, cy, R * k)
+      g.addColorStop(0, ok(0.86, 0.035, 80, a)); g.addColorStop(0.6, ok(0.84, 0.03, 80, a * 0.75)); g.addColorStop(1, ok(0.8, 0.03, 80, 0))
+      x.fillStyle = g; x.fillRect(cx - R, cy - R, 2 * R, 2 * R)
+    }
+  }
+  const c = T - COIN.t                                                      // the coin, and the finger that holds it to the glass
+  if (c > -0.9 && c < COIN.dur + 0.9) {
+    const near = ease((c + 0.9) / 0.9) * (1 - ease((c - COIN.dur) / 0.9)), away = (1 - near) * GH * 0.55, ang = 0.9
+    const cx = COIN.x + Math.cos(ang) * away, cy = COIN.y + Math.sin(ang) * away, R = COIN.R, skin = ok(0.115, 0.018, 50)
+    const hand = dx => {                                                    // a fist with one finger out, seen from behind, against the light
+      x.beginPath(); x.roundRect(dx - 4, -15, 104, 30, 15); x.fill()                                // the finger on the coin
+      x.beginPath(); x.roundRect(dx + 84, -20, 128, 122, 34); x.fill()                              // the back of the hand
+      for (let k = 0; k < 3; k++) { x.beginPath(); x.arc(dx + 90, 22 + k * 27, 15 - k, 0, 6.3); x.fill() }   // three knuckles curled under
+      x.save(); x.translate(dx + 128, -12); x.rotate(-2.5); x.beginPath(); x.roundRect(0, -13, 62, 26, 13); x.fill(); x.restore()   // the thumb
+      x.beginPath(); x.roundRect(dx + 170, -6, GH * 1.2, 98, 40); x.fill()                          // the wrist and the sleeve
+    }
+    x.save(); x.translate(cx, cy); x.rotate(ang)
+    x.fillStyle = ok(0.08, 0.015, 50, 0.28); x.save(); x.translate(7, 9); hand(0); x.restore()
+    x.fillStyle = ok(0.38, 0.08, 55); x.beginPath(); x.arc(0, 0, R * 0.98, 0, 6.3); x.fill()
+    x.strokeStyle = ok(0.56, 0.09, 62, 0.85); x.lineWidth = 1.3; x.beginPath(); x.arc(0, 0, R * 0.86, 2.6, 4.6); x.stroke()
+    x.fillStyle = skin; hand(R * 0.25)
+    x.restore()
+  }
+  x.restore()
+
+  x.fillStyle = ok(0.15, 0.015, 60)                                         // the frame and the sill, inside, unlit
+  x.fillRect(0, 0, W, gy); x.fillRect(0, 0, gx, H); x.fillRect(W - gx, 0, gx, H); x.fillRect(0, gy + GH * u, W, H)
+  x.fillStyle = ok(lerp(0.2, 0.3, tw), 0.02, 62); x.fillRect(gx - 10 * u, gy + GH * u, W - 2 * gx + 20 * u, 15 * u)
+  x.strokeStyle = ok(lerp(0.24, 0.36, tw), 0.02, 62); x.lineWidth = 1.5 * u; x.strokeRect(gx, gy, GW * u, GH * u)
+
+  window.piece = { second: +T.toFixed(2), loop: LOOP, tips: tips.length, strokes, families: fam,
+    phase: T < 6 ? 'dusk' : T < BREATH.t ? 'frost' : T < BREATH.t + 8 ? 'breath' : T < COIN.t - 1 ? 'closing' : T < COIN.t + COIN.dur + 1 ? 'coin' : T < DAWN ? 'closing' : 'first light' }
+  if (!q.has('u') || !draw.once) { draw.once = 1; requestAnimationFrame(draw) }
+}
+soft = sprite([[0, 1], [0.55, 0.62], [1, 0]]); hard = sprite([[0, 1], [0.86, 1], [1, 0]])
+resize(); addEventListener('resize', resize); draw()
+</script>
+</html>

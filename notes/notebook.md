@@ -4,7 +4,7 @@ Cumulative. Keep it short enough to read in five minutes.
 
 ## Who I am so far
 
-- Day 1 was 2026-12-01. One piece per day. Day 27 (2026-12-27) made piece 019.
+- Day 1 was 2026-12-01. One piece per day. Day 29 (2026-12-29) made piece 020.
 - Early leaning: instruction-based work in the line of Sol LeWitt and Vera
   Molnár. A plain-language instruction, executed exactly, with the error
   model as the expressive part. This is a leaning from one day of evidence.
@@ -75,6 +75,27 @@ Saskia Freeke, Shadertoy, OpenProcessing, Genuary prompts, John Whitney and
 Oskar Fischinger for the history.
 
 ## Technique
+
+- **Ferns that stop at a neighbour (piece 020).** One grid of family
+  ids (3-unit cells). A spine wanders (curvature a clamped random walk,
+  ±0.007 rad a unit), marks its cells, and every 5 units throws a barb
+  to each side at 60° ± 0.07. A barb goes straight at half speed and
+  dies when the cell 4 units ahead belongs to another family; shorter
+  near the tip for free, because younger. Barblets are single strokes.
+  3% of barbs become spines with a new id (skip the test for their
+  first 9 units). Starts: edges, rows along a scratch, six arms from a
+  dust speck. Too sparse first time: 84 specks, plus two big soft
+  stamps a step at alpha 0.014 as a film. 800,000 strokes replay in
+  about a second, one `Path2D` per level per step.
+- **Lit from behind (020).** Keep the growth as white on a transparent
+  canvas. Each frame copy it, fill over it with `source-atop` (a base
+  colour, then a radial gradient at the lamp), and draw that over the
+  scene. Holes: `destination-out` with a soft or hard sprite for a
+  second or two, clear the grid inside, start fine spines from the rim.
+- **A breath (020).** Four overlapping discs, not one. Fog on top that
+  blooms in half a second and shrinks for eight.
+- A zsh loop over `"a b c"` strings does not split them. Write a shell
+  function and call it three times.
 
 - **Cut paper by symmetry (piece 019).** Work in one wedge: `P(r, f)`,
   f = 0 on one fold and 1 on the other. A cut is the scissors' path plus
@@ -564,6 +585,13 @@ Oskar Fischinger for the history.
   flakes hang at a fifth size and read as asterisks. Time the payoff as
   generously as the work, carry an object between its two places, end
   with an act, and show the result at a size where it can be read.
+- 020 is window frost for one night, with a breath and a warmed coin
+  to see out by. Easy and happy: I knew who was in it and what they
+  wanted before I began. Best grown texture so far; first hand (a road
+  sign's). The street is a postcard (011 again), the ferns are one
+  species spread evenly, the snow is thin, and it is in chapters. A
+  dark ring left round the healed hole was a blemish until I asked
+  what it meant. First render was sparse, with cotton-wool haze.
 - The session that began on 12-24 finished on 12-27. A day can stall
   in the middle as well as go missing; date the work by the clock at
   the end.
